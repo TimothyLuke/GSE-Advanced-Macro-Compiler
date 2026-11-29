@@ -3,13 +3,15 @@ local _, GSE = ...
 local L = GSE.L
 local Statics = GSE.Static
 
+-- In PvP: in a battleground or an arena, or flagged for PvP in the world. The
+-- PVP version runs for all three; a Battleground or Arena version of its own
+-- outranks it there (contextVersionPriority, Storage.lua).
+local function inPvP()
+    return (GSE.inBattleground or GSE.inArena or UnitIsPVP("player")) and true or false
+end
+
 function GSE:UNIT_FACTION()
-    -- local pvpType, ffa, _ = GetZonePVPInfo()
-    if UnitIsPVP("player") then
-        GSE.PVPFlag = true
-    else
-        GSE.PVPFlag = false
-    end
+    GSE.PVPFlag = inPvP()
     --@debug@
     GSE.PrintDebugMessage("PVP Flag toggled to " .. tostring(GSE.PVPFlag), Statics.DebugModules["API"])
     --@end-debug@
@@ -18,7 +20,7 @@ end
 
 function GSE.UpdateZoneFlags()
     local _, type, difficulty, _, _, _, _, _, _ = GetInstanceInfo()
-    GSE.PVPFlag      = (type == "pvp")
+    GSE.inBattleground = (type == "pvp")
     GSE.inMythic     = (difficulty == 23)
     GSE.inDungeon    = (difficulty == 1)
     GSE.inHeroic     = (difficulty == 2)
@@ -27,6 +29,9 @@ function GSE.UpdateZoneFlags()
     GSE.inRaid       = (type == "raid")
     GSE.inParty      = IsInGroup() and true or false
     GSE.inArena      = (type == "arena")
+    -- After the two it reads. A zone change no longer clears the flag of a
+    -- character still flagged for PvP in the world.
+    GSE.PVPFlag      = inPvP()
     GSE.inScenario   = (type == "scenario" or difficulty == 167 or difficulty == 152 or difficulty == 208)
     --@debug@
     GSE.PrintDebugMessage(
@@ -38,6 +43,7 @@ function GSE.UpdateZoneFlags()
                 " inDungeon ",  tostring(GSE.inDungeon),
                 " inHeroic ",   tostring(GSE.inHeroic),
                 " inArena ",    tostring(GSE.inArena),
+                " inBattleground ", tostring(GSE.inBattleground),
                 " inTimeWalking ", tostring(GSE.inTimeWalking),
                 " inMythicPlus ",  tostring(GSE.inMythicPlus),
                 " inScenario ",    tostring(GSE.inScenario)

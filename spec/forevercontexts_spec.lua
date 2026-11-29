@@ -39,11 +39,11 @@ describe(
     end
 
     it(
-      "keeps only Party, Dungeon, Raid and PVP on Forever",
+      "keeps only Party, Dungeon, Raid, PVP and Battleground on Forever",
       function()
         onForever(function()
           local set = keySet()
-          for _, key in ipairs({"Party", "Dungeon", "Raid", "PVP"}) do
+          for _, key in ipairs({"Party", "Dungeon", "Raid", "PVP", "Battleground"}) do
             assert.is_true(set[key] == true, key .. " missing")
           end
           for _, key in ipairs({"Scenario", "Arena", "Heroic", "Mythic", "MythicPlus", "Timewalking"}) do

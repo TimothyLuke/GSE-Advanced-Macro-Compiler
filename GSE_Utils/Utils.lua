@@ -1957,6 +1957,11 @@ function GSE.ExportSequenceHumanReadableFormat(sequence, sequencename)
                     returnstring = returnstring .. "- PVP uses template " .. k .. "\n"
                 end
             end
+            if not GSE.isEmpty(sequence["MetaData"].Battleground) then
+                if sequence["MetaData"].Battleground == k then
+                    returnstring = returnstring .. "- Battlegrounds use template " .. k .. "\n"
+                end
+            end
             if not GSE.isEmpty(sequence["MetaData"].Dungeon) then
                 if sequence["MetaData"].Dungeon == k then
                     returnstring = returnstring .. "- Normal Dungeons use template " .. k .. "\n"

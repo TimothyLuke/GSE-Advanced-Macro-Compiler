@@ -448,6 +448,10 @@ L[
         "The version of this sequence to use in Arenas.  If this is not specified, GSE will look for a PVP version before the default."
     ] = true
 L["The version of this sequence to use in PVP."] = true
+L["World PvP"] = true
+L["Battleground"] = true
+L["The version of this sequence to use while flagged for PvP in the world.  Battlegrounds and Arenas use it too when they have no version of their own."] = true
+L["The version of this sequence to use in Battlegrounds.  If this is not specified, GSE will look for a World PvP version before the default."] = true
 L["The version of this sequence to use in normal dungeons."] = true
 L["The version of this sequence to use when in time walking dungeons."] = true
 L["The version of this sequence to use in Mythic+ Dungeons."] = true

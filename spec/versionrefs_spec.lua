@@ -44,15 +44,13 @@ describe(
               assert.is_nil(seen[k], "duplicate key " .. tostring(k))
               seen[k] = true
             end
-            -- PVP routes to Arena in one priority entry and to PVP in another;
-            -- both names must still be offered exactly once each.
             for _, expected in ipairs({
-              "Scenario", "Arena", "PVP", "Raid", "Mythic",
+              "Scenario", "Arena", "Battleground", "PVP", "Raid", "Mythic",
               "MythicPlus", "Heroic", "Dungeon", "Timewalking", "Party",
             }) do
               assert.is_true(seen[expected] == true, "missing key " .. expected)
             end
-            assert.equals(10, #keys)
+            assert.equals(11, #keys)
           end
         )
       end
