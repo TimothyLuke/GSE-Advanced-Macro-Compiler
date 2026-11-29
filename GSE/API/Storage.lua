@@ -3231,7 +3231,13 @@ function GSE.OOCUpdateSequence(id, sequence)
             "MACRO ERROR"
         )
     end
+    local firstCompile = _G[name] == nil
     GSE.CreateGSE3Button(compiledTemplate, name, combatReset, label)
+    -- Put on an action button before this, its first compile, the sequence had
+    -- no button for the action button to click.
+    if firstCompile and _G[name] and GSE.ArmOverridesFor then
+        GSE.ArmOverridesFor(name)
+    end
     if GSE.RefreshActionBarOverrideIcons then
         GSE.RefreshActionBarOverrideIcons(name, false)
         C_Timer.After(0, function() GSE.RefreshActionBarOverrideIcons(name, false) end)
