@@ -2383,6 +2383,12 @@ local function LoadOverrides(force)
         for _, v in ipairs(rows) do
             overrideActionButton(v, force, pinned[v.Bind])
         end
+        -- As after a login (LoadKeyBindings): a row pinned to a stance, form
+        -- or stealth page sets no type and no clickbutton of the button's
+        -- own, which is all its key reads -- the key never runs the click
+        -- snippet a mouse click does. Put on in a stance, a sequence ran by
+        -- mouse and not by key until the next reload.
+        reevaluateAllOverrideButtons()
         repaintStanceRows()
 
         -- Repaint the real action icon on any button whose override was just
@@ -2476,6 +2482,23 @@ end
 function GSE.ReloadOverrides(force)
     LoadOverrides(force)
     GSE:SendMessage(Statics.Messages.ACTIONBAR_OVERRIDES_UPDATED)
+end
+
+--- Sequence sequenceName's button was just made (GSE.OOCUpdateSequence). An
+--- action button given the sequence before that was armed with no button to
+--- click, and ran nothing until something else rebuilt the overrides: combat
+--- ending, a reload. Rebuild them now, when a button holds the sequence.
+function GSE.ArmOverridesFor(sequenceName)
+    local used = false
+    for _, sequence in pairs(GSE.ButtonOverrides or {}) do
+        if sequence == sequenceName then used = true end
+    end
+    for _, states in pairs(GSE.ButtonOverrideStates or {}) do
+        for _, sequence in pairs(states) do
+            if sequence == sequenceName then used = true end
+        end
+    end
+    if used then LoadOverrides() end
 end
 
 --- Put sequence id on action-bar button buttonName. layer "loadout" keeps it
@@ -3504,7 +3527,22 @@ function GSE:ProcessOOCQueue()
                 GSE.ManageMacros()
                 scheduleGSEOverrideIconRepaint()
             elseif v.action == "MergeSequence" then
-                GSE.OOCPerformMergeAction(v.mergeaction, v.classid, v.id, v.newSequence, v.newname)
+                local id = GSE.OOCPerformMergeAction(v.mergeaction, v.classid, v.id, v.newSequence, v.newname)
+                -- Compile what was stored, as Replace does. The import's own
+                -- compile request never reaches the queue (GSE.EnqueueOOC drops
+                -- an UpdateSequence behind a queued MergeSequence), so a newly
+                -- imported sequence had no button until something reloaded
+                -- every sequence: a target change, a level, a reload.
+                local stored = id and GSE.Library[v.classid] and GSE.Library[v.classid][id]
+                local macroVersion = type(stored) == "table" and type(stored.Versions) == "table" and
+                    stored.Versions[GSE.GetActiveSequenceVersion(id)]
+                if macroVersion then
+                    if encounterInProgress then
+                        GSE.UpdateSequence(id, macroVersion)
+                    else
+                        GSE.OOCUpdateSequence(id, macroVersion)
+                    end
+                end
             elseif v.action == "FinishReload" then
                 GSE.UnsavedOptions.ReloadQueued = nil
             elseif v.action == "migrateremainingclasses" then
