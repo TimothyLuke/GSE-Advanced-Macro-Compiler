@@ -445,6 +445,7 @@ local function showMacro(editframe, node, container, index)
         if GSE.isEmpty(element.MetaData.Author) then
             element.MetaData.Author = GSE.GetCharacterName()
         end
+        element.MetaData.Author = GSE.TrimAuthor(element.MetaData.Author)
         authoreditbox:SetText(element.MetaData.Author)
         authoreditbox:SetCallback(
             "OnTextChanged",

@@ -283,6 +283,7 @@ local function showVariable(editframe, name, container)
     if GSE.isEmpty(variable.MetaData.Author) then
         variable.MetaData.Author = GSE.GetCharacterName()
     end
+    variable.MetaData.Author = GSE.TrimAuthor(variable.MetaData.Author)
     authoreditbox:SetText(variable.MetaData.Author)
     authoreditbox:SetCallback(
         "OnTextChanged",

@@ -149,9 +149,20 @@ function GSE.GetSpecNames()
     return keyset
 end
 
---- Returns the Character Name in the form Player@server
+--- Returns the Character Name in the form Player@server, or the name alone
+-- where there is no server (WoW Forever, whose realm name is empty).
 function GSE.GetCharacterName()
-    return GetUnitName("player", true) .. "@" .. GetRealmName()
+    local name = GetUnitName("player", true)
+    local realm = GetRealmName and GetRealmName() or ""
+    if realm == "" then return name end
+    return name .. "@" .. realm
+end
+
+--- An Author saved on WoW Forever before its empty realm name was handled
+-- reads "Name@". The editors show it, and save it again, as "Name".
+function GSE.TrimAuthor(author)
+    if type(author) ~= "string" then return author end
+    return (author:gsub("@$", ""))
 end
 
 --- The one identity for "this character": the player GUID.

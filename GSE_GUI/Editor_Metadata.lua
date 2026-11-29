@@ -1104,6 +1104,7 @@ local function addAuthorEditor(editframe, container, width)
         end
     )
     if not GSE.isEmpty(editframe.Sequence.MetaData.Author) then
+        editframe.Sequence.MetaData.Author = GSE.TrimAuthor(editframe.Sequence.MetaData.Author)
         authoreditbox:SetText(editframe.Sequence.MetaData.Author)
     end
     authoreditbox:SetCallback(

@@ -18,7 +18,7 @@ local function lift(e)
     local src = fh:read("*a")
     fh:close()
     src = (src:gsub("\r\n", "\n"):gsub("\r", "\n"))
-    local block = src:match("(%-%-%- The one identity.-\nfunction GSE%.CharacterMacroBucket%(create%).-\nend\n)")
+    local block = src:match("(%-%-%- Returns the Character Name.-\nfunction GSE%.CharacterMacroBucket%(create%).-\nend\n)")
     assert(block, "character key block not found in CharacterFunctions.lua")
     -- 5.1's load takes a reader function, so loadstring there and load's env
     -- argument on 5.2+. Either way the chunk sees `e` as its globals, which is
@@ -77,6 +77,39 @@ describe("CharacterLabel", function()
     it("keeps Forever's full two-part name", function()
         local e = lift(env(GUID, "Bob", "Geldoff", "Classic Beta PvE", "Bob Geldoff", {}))
         assert.equals("Bob Geldoff-Classic Beta PvE", e.GSE.CharacterLabel())
+    end)
+end)
+
+-- The Author of a new sequence, variable or macro (Larry, 2026-11-29): WoW
+-- Forever has no servers, its realm name is empty, and the Author read
+-- "Bob Geldoff@".
+describe("GetCharacterName", function()
+    it("is Name@Server where there is a server", function()
+        local e = lift(env(GUID, "Bob", nil, "Argent Dawn", "Bob", {}))
+        assert.equals("Bob@Argent Dawn", e.GSE.GetCharacterName())
+    end)
+
+    it("is the name alone where there is none", function()
+        local e = lift(env(GUID, "Bob", "Geldoff", "", "Bob Geldoff", {}))
+        assert.equals("Bob Geldoff", e.GSE.GetCharacterName())
+        e = lift(env(GUID, "Bob", "Geldoff", nil, "Bob Geldoff", {}))
+        assert.equals("Bob Geldoff", e.GSE.GetCharacterName())
+    end)
+
+    -- Those saved before that keep their "@" in the store; the editors show
+    -- and save them without it.
+    it("an Author saved as Name@ is shown as Name", function()
+        local e = lift(env(GUID, "Bob", "Geldoff", "", "Bob Geldoff", {}))
+        assert.equals("Bob Geldoff", e.GSE.TrimAuthor("Bob Geldoff@"))
+        assert.equals("Bob@Argent Dawn", e.GSE.TrimAuthor("Bob@Argent Dawn"))
+        assert.equals("Bob", e.GSE.TrimAuthor("Bob"))
+        assert.is_nil(e.GSE.TrimAuthor(nil))
+        for _, path in ipairs({ "GSE_GUI/Editor_Macro.lua", "GSE_GUI/Editor_Variable.lua", "GSE_GUI/Editor_Metadata.lua" }) do
+            local fh = assert(io.open(path, "r"))
+            local src = fh:read("*a")
+            fh:close()
+            assert.truthy(src:find("MetaData.Author = GSE.TrimAuthor(", 1, true), path .. " shows the saved Author as it is")
+        end
     end)
 end)
 
