@@ -1449,9 +1449,6 @@ showOverridePanel = function(editframe, specialization, loadout, rightContainer)
 
     local function compactDropdown(dropdown)
         if dropdown.SetDropdownStyle then dropdown:SetDropdownStyle(true) end
-        if dropdown.nativeDropdown and UIDropDownMenu_JustifyText then
-            UIDropDownMenu_JustifyText(dropdown.nativeDropdown, "CENTER")
-        end
         -- Dropdown is pooled.  SetDisabled(true) -- the State column when a
         -- button has no states -- greys the NATIVE frame via
         -- UIDropDownMenu_DisableDropDown, and the pool's reset re-enables
