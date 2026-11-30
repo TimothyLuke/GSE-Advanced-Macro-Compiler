@@ -914,6 +914,13 @@ local function onRightClick_VARIABLES(editframe, container, group, unique, key)
                     cancelText  = L["Cancel"],
                     onConfirm   = function()
                         GSE.DeleteVariable(key)
+                        -- Its unsaved edits go with it, as the Configuration
+                        -- page's Delete Variable drops them; left, a new
+                        -- variable of the same name would open on them.
+                        local draft = editframe.variableDraft
+                        if draft and (draft.name == key or draft.storedKey == key) then
+                            editframe.variableDraft = nil
+                        end
                         if editframe.loaded then
                             container:ReleaseChildren()
                             editframe.loaded = nil
@@ -970,38 +977,9 @@ local function onRightClick_Macro(editframe, container, group, unique, slot)
                 end)
             end
             addShareButtons(editframe, rootDescription, "macro", mname, group, unique)
+            -- The same confirm and delete as the Configuration page's Delete Macro.
             rootDescription:CreateButton(L["Delete"], function()
-                GSE.UI.ShowConfirmDialog({
-                    owner       = editframe,
-                    title       = L["Delete Macro"],
-                    message     = L["Are you sure you want to Delete"]
-                        .. "\n\n|cFFFFFFFF" .. tostring(mname) .. "|r\n\n"
-                        .. L["This will Delete the Macro from GSE and from WoW."]
-                        .. "\n\n|cFFFF3030" .. L["This Action Cannot be Undone!"] .. "|r",
-                    width       = 360,
-                    height      = 220,
-                    confirmText = L["Delete"],
-                    cancelText  = L["Cancel"],
-                    onConfirm   = function()
-                        -- WoW will not delete a macro in combat; leave GSE's
-                        -- copy too, so the two do not drift apart.
-                        if InCombatLockdown() then
-                            GSE.Print(L["A macro cannot be deleted in combat."], L["Macros"])
-                            return
-                        end
-                        -- By name: the slot may have moved while the dialog was up.
-                        local current = GetMacroIndexByName(mname)
-                        if current and current > 0 then DeleteMacro(current) end
-                        GSE.DeleteMacro(mname)
-                        -- Slots after it have shifted, and the page on the right
-                        -- may be the macro that just went.
-                        if editframe.loaded then
-                            container:ReleaseChildren()
-                            editframe.loaded = nil
-                        end
-                        if editframe.ManageTree then editframe.ManageTree() end
-                    end,
-                })
+                editframe.confirmDeleteMacro(mname, container)
             end)
         end
     )
@@ -2031,7 +2009,7 @@ local function onClick_Macro(editframe, container, group, unique, key)
     if not mname then return end
     local elementPath = table.concat({"Macro", unique[2], unique[3]}, "\001")
     -- New Version: a copy of the Default version, opened on its own node, as
-    -- for a sequence. A macro's changes are kept as they are made, so this one is.
+    -- for a sequence. It is part of the unsaved macro until Save, as for a variable.
     if page == "newversion" then
         local index = editframe.newMacroVersion(mname, macroID, micon, matext)
         if not index then return end
@@ -2296,7 +2274,9 @@ end
 
 --- Ask for a name and make a WoW macro of it, an account macro while there is
 --- room for one, else this character's. It opens on its Configuration page.
-function GSE.GUICreateNewMacro(editor, name, icon, body, preferCharacter)
+--- `element`, when given, is the stored macro GSE keeps for it (a duplicate's
+--- copy), filed where the new slot's macros are kept before the page opens.
+function GSE.GUICreateNewMacro(editor, name, icon, body, preferCharacter, element)
     name = strtrim(name or "")
     if name == "" then return end
     if InCombatLockdown() then
@@ -2313,6 +2293,16 @@ function GSE.GUICreateNewMacro(editor, name, icon, body, preferCharacter)
     local perCharacter = accountFull or (preferCharacter and not characterFull) or false
     local slot = CreateMacro(name, icon or "INV_Misc_QuestionMark", body or "", perCharacter)
     if not slot then return end
+    if element then
+        element.value = slot
+        local store = GSE.Store("macro")
+        if perCharacter then
+            local charKey = GSE.CharacterMacroBucketKey()
+            if GSE.isEmpty(store[charKey]) then store[charKey] = {} end
+            store = store[charKey]
+        end
+        store[name] = element
+    end
     if editor.ManageTree then editor.ManageTree() end
     GSE.GUI.SelectEditorTreePath(editor, table.concat({ "Macro", perCharacter and "P" or "A", tostring(slot), "config" }, "\001"))
 end
@@ -2327,7 +2317,24 @@ function GSE.GUIDuplicateMacro(editor, sourceName, newName)
         return
     end
     local _, icon, body = GetMacroInfo(slot)
-    GSE.GUICreateNewMacro(editor, newName, icon, body, slot > GSE.GetMaxAccountMacros())
+    -- What GSE keeps for it comes too -- every version, its author, scope,
+    -- notes and whether GSE manages it -- as a variable's Duplicate copies the
+    -- whole variable. Sealed or protected content is not this player's to copy.
+    local element
+    local stored = storedMacroNode(sourceName)
+    if stored then
+        if type(stored.GSEProtected) == "string" or GSE.IsProtectedContent(stored) then return end
+        element = GSE.UpgradeMacro(GSE.CloneSequence(stored), sourceName)
+        element.name, element.icon = newName, icon
+        element.MetaData.Name = newName
+        -- A new macro, not the original under another name: no server
+        -- identity or origin to share with it (see GSE.GUIDuplicateVariable).
+        element.MetaData.PlatformID, element.MetaData.OriginKey = nil, nil
+        element.PlatformID = nil
+        element.LastUpdated = GSE.GetTimestamp()
+    end
+    -- WoW is given what the original holds now: the same version runs in both.
+    GSE.GUICreateNewMacro(editor, newName, icon, body, slot > GSE.GetMaxAccountMacros(), element)
 end
 
 function GSE.GUIDuplicateVariable(editor, sourceName, newName)

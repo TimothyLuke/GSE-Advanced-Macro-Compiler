@@ -1721,7 +1721,7 @@ local NOTES_PAGE_CHROME = 8 + 3 * 2 + 18
 ---   key       the MetaData field the editable box writes ("Help" or "Notes")
 ---   readOnly  the GSE.Tools notes to show read-only instead, or nil
 ---   linkTip   the Help Link tooltip; helpTip the Help Information one
----   onCommit  run after an edit, for an element written back as it changes
+---   onCommit  run after an edit (a macro marks its draft "Save pending")
 ---   height    the room this page has, from its first row down
 -- The page is laid out for the pane's height when it is drawn, so after the
 -- window was resized the box kept the old size: too tall, its bottom ran under

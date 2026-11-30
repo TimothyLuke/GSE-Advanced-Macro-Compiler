@@ -8418,11 +8418,11 @@ function GSE.CreateEditor()
     end
 
     -- Whether an update for ref (an id or a name) is about what is open here.
-    -- A macro is never matched: it writes every change as it is made, so its
-    -- updates arrive in bursts, and the pending-save check in
-    -- remoteSequenceUpdated already says "Saved" for the first and stays quiet
-    -- for the rest. Matched here, each after the first would read "modified in
-    -- other window". (A method, not a local: CreateEditor is long enough that
+    -- A macro is never matched: GSE rewrites managed macros itself (ManageMacros
+    -- on a spec or talent change), which would read as "modified in other
+    -- window". Its Save says "Save pending for <name>", and the pending-save
+    -- check in remoteSequenceUpdated says "Saved" when that update comes back.
+    -- (A method, not a local: CreateEditor is long enough that
     -- Lua 5.1's limit of 200 locals per function is worth staying clear of.)
     function editframe:ShowsElement(ref, seqName)
         if self.ElementKind == "macro" then return false end

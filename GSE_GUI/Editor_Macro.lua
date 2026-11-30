@@ -66,28 +66,239 @@ local function ConfigureMacroFieldLabel(widget)
     if widget and widget.label and widget.label.SetFontObject then widget.label:SetFontObject(GameFontNormalSmall) end
 end
 
+-- The Save button under the Notes - Help page's box, with its gap (as the
+-- variable editor's).
+local NOTES_SAVE_ROW_HEIGHT = 34
+
 -- ---------------------------------------------------------------------------
--- buildMacroMenu()  →  "Macros" tree node
+-- The macro being edited: a draft, as a variable or sequence is
 -- ---------------------------------------------------------------------------
--- The stored macro a WoW macro slot holds, or nil. Account slots are kept in
--- the store's root, character slots in this character's bucket.
-local function storedMacro(name, slot)
+-- The store table a WoW macro slot's macro lives in: the account level, or
+-- this character's bucket. `create` makes the bucket when it is missing.
+local function macroSource(slot, create)
     local stored = GSE.Store("macro")
     if slot > GSE.GetMaxAccountMacros() then
-        stored = stored[GSE.CharacterMacroBucketKey()] or {}
+        local charKey = GSE.CharacterMacroBucketKey()
+        if create and GSE.isEmpty(stored[charKey]) then stored[charKey] = {} end
+        return stored[charKey] or {}
     end
-    return stored[name]
+    return stored
 end
 
--- A macro's versions, for its tree nodes. One GSE does not keep yet has the
--- one version its Configuration page will make it; a sealed one has none.
-local function macroVersions(name, slot)
+-- The stored macro a WoW macro slot holds, or nil.
+local function storedMacro(name, slot)
+    return macroSource(slot)[name]
+end
+
+-- The macro being edited, kept on the editframe as a draft -- as a variable
+-- is (Editor_Variable.lua) -- so its Configuration, version and Notes - Help
+-- pages share edits, and nothing reaches the store or WoW until Save. `node`
+-- is the WoW macro as the tree found it: { value = slot, name, icon, text }.
+--
+-- draft.element is a copy of what GSE keeps for it, in the current shape
+-- (GSE.UpgradeMacro); one GSE does not keep yet is made from its WoW text and
+-- stored on its first Save. A sealed (protected) macro has no source: its
+-- draft holds only its WoW text (draft.sealed, draft.text).
+--
+-- Kept from page to page only while it holds unsaved changes (draft.dirty).
+-- Unlike a variable, a macro can also be changed outside GSE -- in WoW's own
+-- macro window -- and a clean draft kept from earlier would hide that, then
+-- write the old text back on the next Save.
+local function macroDraft(editframe, node)
+    local draft = editframe.macroDraft
+    if draft and draft.dirty and draft.name == node.name and draft.slot == node.value then
+        -- The page's node, which a rename on Save renames too.
+        draft.node = node
+        return draft
+    end
+    draft = {name = node.name, slot = node.value, icon = node.icon, uncompiled = {}, node = node}
+    local stored = storedMacro(node.name, node.value)
+    if type(stored) == "table" and type(stored.GSEProtected) == "string" then
+        draft.sealed = true
+        draft.text = node.text
+    else
+        local element
+        if GSE.IsStoredMacroNode(stored) then
+            element = GSE.CloneSequence(stored)
+        else
+            element = GSE.NewMacroNode(node.name, node.icon, node.text, node.value)
+        end
+        draft.element = GSE.UpgradeMacro(element, node.name)
+    end
+    editframe.macroDraft = draft
+    return draft
+end
+
+-- A change made on any of the macro's pages: it waits for Save.
+local function markPending(editframe, draft)
+    draft.dirty = true
+    editframe:SetStatusText(L["Save pending for "] .. (draft.pendingName or draft.name))
+end
+
+-- A managed version's text as typed, compiled to what WoW is given. The page
+-- keeps what was typed in draft.uncompiled until this runs (on focus loss,
+-- Enter, live as typed when real-time parsing is on, and at Save).
+local function compileManagedVersion(draft, version, displayText)
+    version.text = DecodeMacroEditorText(GSE.CompileMacroText(displayText, Statics.TranslatorMode.String))
+    draft.uncompiled[version] = nil
+end
+
+-- Save the draft: write it to the store and queue the WoW macro's update.
+-- A name typed on the Configuration page is applied here, as a variable's
+-- is. Returns true when queued.
+local function saveMacro(editframe, draft)
+    local saveName = draft.pendingName or draft.name
+    if GSE.isEmpty(saveName) then return false end
+    local slot = GetMacroIndexByName(draft.name)
+    if not slot or slot == 0 then
+        editframe:SetStatusText(string.format(L["There is no macro named %s."], draft.name))
+        return false
+    end
+    if draft.element then
+        for version, text in pairs(draft.uncompiled) do compileManagedVersion(draft, version, text) end
+    end
+    -- What WoW is given has to fit a macro: every version, as a sequence's
+    -- Save checks every block, since any of them may be the one that runs.
+    local texts = draft.sealed and {draft.text} or {}
+    if draft.element then
+        for _, v in ipairs(draft.element.Versions) do texts[#texts + 1] = v.text or "" end
+    end
+    for _, text in ipairs(texts) do
+        if GSE.GetMacroEditorTextLength(text or "") > 255 then
+            GSE.Print(L["This macro is over 255 characters. Shorten it before saving."], "ERROR")
+            return false
+        end
+    end
+
+    local source = macroSource(draft.slot, true)
+    if saveName ~= draft.name then
+        -- The stored macro is keyed by its WoW name: it moves with the rename,
+        -- and cannot move onto another one. WoW renames no macro in combat.
+        if source[saveName] ~= nil or GetMacroIndexByName(saveName) > 0 then
+            editframe:SetStatusText(string.format(L["A macro named %s already exists."], saveName))
+            return false
+        end
+        if InCombatLockdown() then
+            GSE.Print(L["A macro cannot be renamed in combat."], L["Macros"])
+            return false
+        end
+        EditMacro(slot, saveName)
+        source[draft.name] = nil
+        -- Clear the platform-id sidecar entry under the old name so the next
+        -- Companion sync mints a fresh server identity. See Editor_Variable /
+        -- Editor sequence rename for the v4<->v5 bouncing pattern this prevents.
+        if GSE.Store("macroPid") then GSE.Store("macroPid")[draft.name] = nil end
+        -- The page and the draft follow the macro to its new name (and its
+        -- slot, should WoW have moved it), so the next draw finds this draft.
+        draft.name = saveName
+        draft.slot = GetMacroIndexByName(saveName) or draft.slot
+        if draft.node then draft.node.name, draft.node.value = saveName, draft.slot end
+        editframe:SetOpenElement("macro", saveName)
+    end
+    draft.pendingName = nil
+    -- "Save pending for" names what is coming back: the editor reads it as
+    -- this window's save and says "Saved" when the update arrives.
+    markPending(editframe, draft)
+    draft.dirty = nil
+
+    if draft.sealed then
+        -- Only the WoW macro itself can be changed.
+        GSE.EnqueueOOC({["action"] = "updatemacro",
+            ["node"] = {name = saveName, icon = draft.icon, text = draft.text}})
+        return true
+    end
+    local element = draft.element
+    element.name, element.MetaData.Name = saveName, saveName
+    element.icon = element.icon or draft.icon
+    element.value = draft.slot
+    local stored = GSE.CloneSequence(element)
+    source[saveName] = stored
+    GSE.EnqueueOOC({["action"] = "updatemacro", ["node"] = stored})
+    return true
+end
+
+-- Delete the macro, from GSE and from WoW, once confirmed. `container` is the
+-- page on the right, cleared if it showed the macro that went. Shared with
+-- the tree's right-click Delete.
+local function confirmDeleteMacro(editframe, mname, container)
+    GSE.UI.ShowConfirmDialog({
+        owner       = editframe,
+        title       = L["Delete Macro"],
+        message     = L["Are you sure you want to Delete"]
+            .. "\n\n|cFFFFFFFF" .. tostring(mname) .. "|r\n\n"
+            .. L["This will Delete the Macro from GSE and from WoW."]
+            .. "\n\n|cFFFF3030" .. L["This Action Cannot be Undone!"] .. "|r",
+        width       = 360,
+        height      = 220,
+        confirmText = L["Delete"],
+        cancelText  = L["Cancel"],
+        onConfirm   = function()
+            -- WoW will not delete a macro in combat; leave GSE's copy too, so
+            -- the two do not drift apart.
+            if InCombatLockdown() then
+                GSE.Print(L["A macro cannot be deleted in combat."], L["Macros"])
+                return
+            end
+            -- By name: the slot may have moved while the dialog was up.
+            local current = GetMacroIndexByName(mname)
+            if current and current > 0 then DeleteMacro(current) end
+            GSE.DeleteMacro(mname)
+            if editframe.macroDraft and editframe.macroDraft.name == mname then
+                editframe.macroDraft = nil
+            end
+            -- Slots after it have shifted, and the page on the right may be
+            -- the macro that just went.
+            if editframe.loaded and container then
+                container:ReleaseChildren()
+                editframe.loaded = nil
+            end
+            if editframe.ManageTree then editframe.ManageTree() end
+        end,
+    })
+end
+
+-- Save, centred on its own row, as on a variable's pages; `extra`, when
+-- given, is another button beside it.
+local function addSaveRow(editframe, container, draft, extra)
+    local buttonRow = UI:Create("SimpleGroup")
+    buttonRow:SetLayout("Flow")
+    buttonRow:SetFullWidth(true)
+    if buttonRow.SetFlowHAlign then buttonRow:SetFlowHAlign("CENTER") end
+    if buttonRow.SetFlowPadding then buttonRow:SetFlowPadding(0, 0, 0, 0) end
+    if buttonRow.SetFlowGap then buttonRow:SetFlowGap(10) end
+    local savebutton = UI:Create("Button")
+    savebutton:SetText(L["Save"])
+    savebutton:SetWidth(150)
+    savebutton:SetCallback("OnClick", function()
+        if saveMacro(editframe, draft) and editframe.ManageTree then editframe.ManageTree() end
+    end)
+    savebutton:SetCallback("OnEnter", function()
+        GSE.CreateToolTip(L["Save"], L["Save the changes made to this macro."], editframe)
+    end)
+    savebutton:SetCallback("OnLeave", function() GSE.ClearTooltip(editframe) end)
+    buttonRow:AddChild(savebutton)
+    if extra then buttonRow:AddChild(extra) end
+    container:AddChild(buttonRow)
+end
+
+-- A macro's versions, for its tree nodes: the draft's while it is being
+-- edited (so an unsaved New Version shows), else the stored ones. One GSE
+-- does not keep yet has the one version its draft will make it; a sealed one
+-- has none.
+local function macroVersions(editframe, name, slot)
+    local draft = editframe.macroDraft
+    if draft and draft.dirty and draft.name == name and draft.slot == slot then
+        return draft.element and draft.element.Versions or nil
+    end
     local element = storedMacro(name, slot)
     if type(element) == "table" and type(element.GSEProtected) == "string" then return nil end
     if type(element) == "table" and type(element.Versions) == "table" then return element.Versions end
     return {{}}
 end
 
+-- ---------------------------------------------------------------------------
+-- buildMacroMenu()  →  "Macros" tree node
+-- ---------------------------------------------------------------------------
 local function buildMacroMenu(editframe)
     local maxAccountMacros = GSE.GetMaxAccountMacros()
     local maxmacros = maxAccountMacros + GSE.GetMaxCharacterMacros() + 2
@@ -118,7 +329,7 @@ local function buildMacroMenu(editframe)
                 text = mname,
                 value = macid,
                 icon = micon,
-                children = GSE.GUI.ElementTreeNodes(editframe, macroVersions(mname, macid))
+                children = GSE.GUI.ElementTreeNodes(editframe, macroVersions(editframe, mname, macid))
             }
             if macid <= maxAccountMacros then
                 table.insert(tree.children[1].children, node)
@@ -143,14 +354,11 @@ end
 -- showMacro(editframe, node, container, index)
 --
 -- `node` is the WoW macro as the tree found it: { value = slot, name, icon,
--- text }. What GSE keeps for it is the stored macro under that name, in the
--- current shape (GSE.UpgradeMacro): MetaData for its author, scope, help and
--- which version runs where, Versions for its text. The page edits the stored
--- macro in place, on its Configuration page (`index` nil) or that version's
--- page, and every change is written back to WoW through updatemacro -- which
--- puts in the macro book whatever the version that runs now compiles to
--- (GSE.MacroText). A macro runs by its WoW name, so
--- editing a version that does not run now changes nothing in game.
+-- text }. The page edits the macro's draft (macroDraft) on its Configuration
+-- page (`index` nil) or that version's page; Save writes the draft to the
+-- store and puts in the macro book whatever the version that runs now
+-- compiles to (GSE.MacroText). A macro runs by its WoW name, so editing a
+-- version that does not run now changes nothing in game.
 --
 -- A sealed (protected) macro has no source to show: it gets its WoW text only.
 -- ---------------------------------------------------------------------------
@@ -159,27 +367,10 @@ local function showMacro(editframe, node, container, index)
     if GSE.GUI.AddSectionHeader then
         GSE.GUI.AddSectionHeader(container, L["Macros"] or "Macros", GSE.Static.Icons.Macros)
     end
-    local charKey = GSE.CharacterMacroBucketKey()
 
-    local source = GSE.Store("macro")
-    if node.value > GSE.GetMaxAccountMacros() then
-        if GSE.isEmpty(GSE.Store("macro")[charKey]) then
-            GSE.Store("macro")[charKey] = {}
-        end
-        source = GSE.Store("macro")[charKey]
-    end
-
-    local element = source[node.name]
-    local sealed = type(element) == "table" and type(element.GSEProtected) == "string"
-    if sealed then
-        element = nil
-    else
-        if not GSE.IsStoredMacroNode(element) then
-            element = GSE.NewMacroNode(node.name, node.icon, node.text, node.value)
-            source[node.name] = element
-        end
-        GSE.UpgradeMacro(element, node.name)
-    end
+    local draft = macroDraft(editframe, node)
+    local element = draft.element
+    local sealed = draft.sealed
 
     -- `index` nil: the Configuration page. A number: that version's page.
     local onConfig = index == nil
@@ -190,10 +381,7 @@ local function showMacro(editframe, node, container, index)
     editframe.activeMacroName = node.name
     editframe:SetOpenElement("macro", node.name)
 
-    -- Write the stored macro back to WoW (and stamp it) after a change.
-    local function commit()
-        if element then GSE.EnqueueOOC({["action"] = "updatemacro", ["node"] = element}) end
-    end
+    local function pending() markPending(editframe, draft) end
     local function redraw()
         if container.ReleaseChildren then container:ReleaseChildren() end
         showMacro(editframe, node, container, index and selected)
@@ -212,43 +400,38 @@ local function showMacro(editframe, node, container, index)
             ConfigureMacroFieldLabel(managedMacro)
             SetMultiLineLabelGap(managedMacro, 2)
             SetMultiLineContentPadding(managedMacro, 2)
-            local authored = version.managedMacro or version.text or ""
-            -- A version's ranked casts compile as written (see "Spell ranks" in translator.lua).
-            local managedtext = DecodeMacroEditorText(GSE.WithSpellRanks(version.Ranks, GSE.CompileMacroText,
-                authored, Statics.TranslatorMode.Current))
+            -- Text typed since the last compile is shown as typed.
+            local managedtext = draft.uncompiled[version]
+            if not managedtext then
+                local authored = version.managedMacro or version.text or ""
+                -- A version's ranked casts compile as written (see "Spell ranks" in translator.lua).
+                managedtext = DecodeMacroEditorText(GSE.WithSpellRanks(version.Ranks, GSE.CompileMacroText,
+                    authored, Statics.TranslatorMode.Current))
+            end
             managedMacro:SetText(managedtext)
             managedMacro:SetNumLines(7)
             managedMacro:SetFullWidth(true)
             SetMacroTextCounter(managedMacro, managedtext)
 
-            -- Compile the authored version to its spell-name form and queue the
-            -- in-game macro update. Split out of OnTextChanged so it can run either
-            -- live (real-time parsing on) or once on focus-loss / accept (real-time
-            -- parsing off). The authored macro (managedMacro, the ID form) is always
-            -- stored in OnTextChanged regardless of this setting, so nothing the
-            -- user types is ever lost; only the derived compile + macro refresh are
-            -- deferred.
-            local function commitManagedMacroCompile(displayText)
-                version.text = DecodeMacroEditorText(GSE.CompileMacroText(displayText, Statics.TranslatorMode.String))
-                commit()
-            end
-
             managedMacro:SetCallback(
                 "OnTextChanged",
-                function(self, _, text)
+                function(self, _, text, userInput)
                     SetMacroTextCounter(managedMacro, text)
-                    editframe:SetStatusText(L["Save pending for "] .. node.name)
-                    -- Always persist the authored macro so nothing is lost.
+                    -- WoW fires again, untyped, with the text the page put in
+                    -- once the box is shown (see editIsStale in Editor.lua):
+                    -- that is no edit. A Tab-builder insert is new text, so it is.
+                    if userInput == false and text == managedtext then return end
+                    managedtext = nil
+                    pending()
+                    -- The authored macro (spell IDs) is kept as typed; what it
+                    -- compiles to waits for focus loss, Enter or Save unless
+                    -- real-time parsing is on, keeping typing responsive.
                     version.managedMacro = StoreMacroEditorText(text, Statics.TranslatorMode.ID)
                     -- Stored as IDs; the version remembers which casts had a rank
                     -- written (see "Spell ranks" in translator.lua).
                     version.Ranks = GSE.GetRankedSpellIDs(text, version.Ranks, version.managedMacro)
-                    if GSE.ShouldTranslateLive() then
-                        -- Live: compile + queue the in-game macro update on every change.
-                        commitManagedMacroCompile(text)
-                    end
-                    -- When not live, the compile + macro refresh run on focus-loss /
-                    -- accept (handlers below), keeping typing responsive.
+                    draft.uncompiled[version] = text
+                    if GSE.ShouldTranslateLive() then compileManagedVersion(draft, version, text) end
                 end
             )
 
@@ -256,36 +439,33 @@ local function showMacro(editframe, node, container, index)
                 "OnEditFocusLost",
                 function()
                     -- Opening the Tab line builder takes focus off the box, so this
-                    -- fires at the START of a build. Compiling then would queue an
-                    -- in-game macro update per pick off half-built text.
-                    --
-                    -- Unlike Editor.lua's guard, this cannot simply wait for "the
-                    -- next real focus loss": the box does not necessarily regain
-                    -- focus when the menu closes, and what is deferred here is the
-                    -- compiled macro WoW actually fires, not a repaint. So retry
-                    -- once the session's deadline passes. The session zeroes the
-                    -- deadline on a terminal pick, so the usual path is one short
-                    -- hop, and re-reading GetText() at that point picks up
-                    -- everything the builder wrote.
+                    -- fires at the START of a build. Compiling then would compile
+                    -- half-built text on every pick; retry once the session's
+                    -- deadline passes instead. The session zeroes the deadline on
+                    -- a terminal pick, so the usual path is one short hop, and
+                    -- re-reading GetText() then picks up everything the builder
+                    -- wrote. (Save compiles whatever is still waiting.)
                     local eb = managedMacro.editBox or managedMacro.editbox
                     local until_ = (eb and eb.gseTabSessionUntil) or 0
                     if until_ > GetTime() then
                         C_Timer.After((until_ - GetTime()) + 0.1, function()
                             if (eb.gseTabSessionUntil or 0) > GetTime() then return end
-                            commitManagedMacroCompile(managedMacro:GetText())
+                            if draft.uncompiled[version] then
+                                compileManagedVersion(draft, version, draft.uncompiled[version])
+                            end
                         end)
                         return
                     end
-                    -- Always reconcile on focus-loss so the compiled macro is current
-                    -- regardless of mode/combat (a harmless repeat when live already ran).
-                    commitManagedMacroCompile(managedMacro:GetText())
+                    if draft.uncompiled[version] then
+                        compileManagedVersion(draft, version, draft.uncompiled[version])
+                    end
                 end
             )
 
             managedMacro:SetCallback(
                 "OnEnterPressed",
                 function(self, _, text)
-                    commitManagedMacroCompile(text)
+                    compileManagedVersion(draft, version, text)
                 end
             )
 
@@ -297,10 +477,6 @@ local function showMacro(editframe, node, container, index)
                 GSE.OnEditorMacroTab(managedMacro, editframe.frame, {variables = true})
             end
 
-            -- Match the unmanaged page exactly: show the accept button and drop the
-            -- trailing Spacer (the unmanaged page has neither a "Template" label nor a
-            -- spacer, so its "Used by Sequences" panel sits one row higher).
-            managedMacro:DisableButton(false)
             -- Push the Macro box down 3px (negative y = down) for a little breathing
             -- room below Help Information.
             if managedMacro.SetFlowOffset then managedMacro:SetFlowOffset(0, -3) end
@@ -311,57 +487,55 @@ local function showMacro(editframe, node, container, index)
             ConfigureMacroFieldLabel(macro)
             SetMultiLineLabelGap(macro, 2)
             SetMultiLineContentPadding(macro, 2)
-            macro:SetText(DecodeMacroEditorText((version and version.text) or node.text or ""))
+            local shownText = DecodeMacroEditorText(sealed and draft.text or (version and version.text) or "")
+            macro:SetText(shownText)
             macro:SetNumLines(7)
             macro:SetFullWidth(true)
             SetMacroTextCounter(macro)
-            macro:SetCallback("OnTextChanged", function(self, _, text)
+            macro:SetCallback("OnTextChanged", function(self, _, text, userInput)
                 SetMacroTextCounter(macro, text)
-            end)
-            macro:SetCallback(
-                "OnEnterPressed",
-                function(self, _, text)
-                    editframe:SetStatusText(L["Save pending for "] .. node.name)
-                    local stored = StoreMacroEditorText(text, Statics.TranslatorMode.String)
-                    if version then
-                        version.text = stored
-                        commit()
-                    else
-                        -- Sealed: only the WoW macro itself can be changed.
-                        node.text = stored
-                        GSE.EnqueueOOC({["action"] = "updatemacro", ["node"] = node})
-                    end
+                -- The engine's untyped re-fire of the text put in is no edit
+                -- (as on the managed page above).
+                if userInput == false and text == shownText then return end
+                shownText = nil
+                pending()
+                local stored = StoreMacroEditorText(text, Statics.TranslatorMode.String)
+                if sealed then
+                    -- Sealed: only the WoW macro itself can be changed.
+                    draft.text = stored
+                elseif version then
+                    version.text = stored
                 end
-            )
+            end)
             -- Same builder as the managed page, minus GSE variables: this text goes
             -- to the in-game macro as written, so a "=GSE.V[...]()" line would never
             -- be evaluated.
             if GSE.OnEditorMacroTab then
                 GSE.OnEditorMacroTab(macro, editframe.frame)
             end
-            macro:DisableButton(false)
             -- Push the Macro box down 3px (negative y = down) to match the managed page.
             if macro.SetFlowOffset then macro:SetFlowOffset(0, -3) end
             container:AddChild(macro)
         end
-
     end
 
     if not onConfig then
-        -- A version's page, as on a sequence: its label and Delete Version,
-        -- then its text. Versions are chosen and added in the tree.
+        -- A version's page, as on a sequence or variable: its label and Delete
+        -- Version, then its text, then Save. Versions are chosen and added in
+        -- the tree.
         if element and GSE.GUI.DrawElementVersionHeader then
-            GSE.GUI.DrawElementVersionHeader(editframe, container, element, selected, commit, function(shown)
+            GSE.GUI.DrawElementVersionHeader(editframe, container, element, selected, pending, function(shown)
                 if editframe.ManageTree then editframe.ManageTree() end
                 GSE.GUI.SelectEditorTreePath(editframe, editframe.macroElementPath .. "\001" .. shown)
             end)
         end
         drawMacroText()
+        addSaveRow(editframe, container, draft)
         return selected
     end
 
     -- The Configuration page: the macro, where it loads, which version runs
-    -- where, and what uses it.
+    -- where, Save / Delete Macro, and what uses it.
     local manageGSE = UI:Create("CheckBox")
     manageGSE:SetType("radio")
     manageGSE:SetLabel(L["Manage Macro with GSE"])
@@ -383,34 +557,17 @@ local function showMacro(editframe, node, container, index)
     -- Fit the field to label+box (default frame is controlHeight*2=48, leaving ~12px
     -- dead space below the box). Trimming it pulls the Author field up.
     if nameeditbox.SetHeight then nameeditbox:SetHeight(36) end
+    nameeditbox:DisableButton(true)
+    nameeditbox:SetText(draft.pendingName or draft.name)
+    -- Applied on Save, as a variable's new name is.
     nameeditbox:SetCallback(
-        "OnEnterPressed",
+        "OnTextChanged",
         function(self, _, text)
-            local oldName = node.name
-            if GSE.isEmpty(text) or text == oldName then return end
-            -- The stored macro is keyed by its WoW name: it moves with the
-            -- rename, and cannot move onto another one.
-            if source[text] ~= nil then
-                editframe:SetStatusText(string.format(L["A macro named %s already exists."], text))
-                nameeditbox:SetText(oldName)
-                return
-            end
-            local slot = GetMacroIndexByName(oldName)
-            if slot and slot > 0 then
-                EditMacro(slot, text)
-                node.name = text
-                if not sealed then
-                    source[text], source[oldName] = source[oldName], nil
-                    element.name, element.MetaData.Name = text, text
-                end
-                -- Clear the platform-id sidecar entry under the old name so
-                -- the next Companion sync mints a fresh server identity.
-                -- See Editor_Variable / Editor sequence rename for the
-                -- v4↔v5 bouncing pattern this prevents.
-                if GSE.Store("macroPid") then
-                    GSE.Store("macroPid")[oldName] = nil
-                end
-            end
+            local typed = (not GSE.isEmpty(text) and text ~= draft.name) and text or nil
+            -- Only a real change waits for Save, not WoW re-firing what was put in.
+            if typed == draft.pendingName then return end
+            draft.pendingName = typed
+            pending()
         end
     )
     nameeditbox:SetCallback(
@@ -426,8 +583,6 @@ local function showMacro(editframe, node, container, index)
         end
     )
     nameeditbox:SetCallback("OnLeave", function() GSE.ClearTooltip(editframe) end)
-    nameeditbox:DisableButton(false)
-    nameeditbox:SetText(node.name)
 
     -- Author — shown on the first macro page even before "Manage Macro with GSE" is
     -- checked; every stored macro carries one in MetaData.
@@ -449,10 +604,11 @@ local function showMacro(editframe, node, container, index)
         authoreditbox:SetCallback(
             "OnTextChanged",
             function(obj, event, key)
+                if key == element.MetaData.Author then return end
                 element.MetaData.Author = key
+                pending()
             end
         )
-        authoreditbox:SetCallback("OnEditFocusLost", commit)
     else
         authoreditbox:SetText("")
         authoreditbox:SetDisabled(true)
@@ -464,12 +620,10 @@ local function showMacro(editframe, node, container, index)
     iconpicker.frame:SetScript(
         "OnDragStart",
         function()
-            local sequencename = nameeditbox:GetText()
-            if not GSE.isEmpty(sequencename) then
-                local macroIndex = GetMacroIndexByName(sequencename)
-                if macroIndex and macroIndex ~= 0 then
-                    PickupMacro(sequencename)
-                end
+            -- The macro as WoW names it now, not a rename still waiting for Save.
+            local macroIndex = GetMacroIndexByName(draft.name)
+            if macroIndex and macroIndex ~= 0 then
+                PickupMacro(draft.name)
             end
         end
     )
@@ -517,6 +671,7 @@ local function showMacro(editframe, node, container, index)
             -- Every version gets an authored form (spell IDs) and the text it
             -- compiles to, so either kind of page can show any version.
             for _, v in ipairs(element.Versions) do
+                draft.uncompiled[v] = nil
                 -- Taking over a version still in spell names: the last point its
                 -- written ranks can be read (see "Spell ranks" in translator.lua).
                 if not v.managedMacro then v.Ranks = GSE.GetRankedSpellIDs(v.text or "") end
@@ -524,10 +679,7 @@ local function showMacro(editframe, node, container, index)
                 v.text = GSE.UnEscapeString(GSE.WithSpellRanks(v.Ranks, GSE.TranslateString,
                     v.managedMacro, Statics.TranslatorMode.Current))
             end
-            if not value and editframe.pendingSaveName == node.name then
-                editframe:SetStatusText(editframe.statusText or ("GSE: " .. GSE.VersionString))
-            end
-            commit()
+            pending()
             C_Timer.After(0.01, function() redraw() end)
         end
     )
@@ -537,11 +689,11 @@ local function showMacro(editframe, node, container, index)
         -- Scope: which class or spec loads it. It still runs by its WoW name.
         if GSE.GUI.DrawElementScope then
             scopeDropdown = GSE.GUI.DrawElementScope(editframe, container, element,
-                GSE.SuggestElementScope and GSE.SuggestElementScope("macro", node.name),
-                function() commit(); redraw() end)
+                GSE.SuggestElementScope and GSE.SuggestElementScope("macro", draft.name),
+                function() pending(); redraw() end)
         end
         if GSE.GUI.DrawElementCollections then
-            GSE.GUI.DrawElementCollections(container, "macro", node.name)
+            GSE.GUI.DrawElementCollections(container, "macro", draft.name)
         end
     end
 
@@ -553,8 +705,21 @@ local function showMacro(editframe, node, container, index)
         local configGap = UI:Create("Spacer")
         configGap:SetHeight(8)
         container:AddChild(configGap)
-        GSE.GUI.DrawElementVersionConfig(editframe, container, element, commit, scopeDropdown)
+        GSE.GUI.DrawElementVersionConfig(editframe, container, element, pending, scopeDropdown)
     end
+
+    -- Save and Delete Macro, as a variable's Save and Delete Variable.
+    local deleteRowButton = UI:Create("Button")
+    deleteRowButton:SetText(L["Delete Macro"])
+    deleteRowButton:SetWidth(150)
+    deleteRowButton:SetCallback("OnClick", function()
+        confirmDeleteMacro(editframe, draft.name, container)
+    end)
+    deleteRowButton:SetCallback("OnEnter", function()
+        GSE.CreateToolTip(L["Delete Macro"], L["This will Delete the Macro from GSE and from WoW."], editframe)
+    end)
+    deleteRowButton:SetCallback("OnLeave", function() GSE.ClearTooltip(editframe) end)
+    addSaveRow(editframe, container, draft, deleteRowButton)
 
     -- "Used by Sequences" panel at the bottom of every macro page — lists the
     -- sequences that embed this macro. Same styled table as the variable page.
@@ -562,7 +727,7 @@ local function showMacro(editframe, node, container, index)
         local heading = (L["Used by Sequences"] or "Used by Sequences") .. ":"
         local fmt     = GSE.GUI.FormatDependencyTimestamp or function() return "" end
         local rows = {}
-        for _, entry in ipairs(GSE.GetMacroDependents(node.name)) do
+        for _, entry in ipairs(GSE.GetMacroDependents(draft.name)) do
             local seq     = GSE.Library and GSE.Library[entry.classid] and GSE.Library[entry.classid][entry.id]
             local author  = seq and (seq.Author or (seq.MetaData and seq.MetaData.Author)) or ""
             local updated = seq and fmt(seq.LastUpdated or (seq.MetaData and seq.MetaData.LastUpdated)) or ""
@@ -574,37 +739,33 @@ local function showMacro(editframe, node, container, index)
 end
 
 -- The macro's Notes - Help page: its Help Link, and Help Information
--- (MetaData.Notes, read-only once GSE.Tools has rendered Help). Each change is
--- written back as it is made, as on its Configuration page. A sealed macro, or
--- one GSE does not keep, has no notes to edit. height: the room the page has.
+-- (MetaData.Notes, read-only once GSE.Tools has rendered Help), with a Save as
+-- on its other pages. A sealed macro has no notes to edit. height: the room
+-- the page has.
 local function showMacroNotes(editframe, node, container, height)
     if GSE.GUI.AddSectionHeader then
         GSE.GUI.AddSectionHeader(container, L["Macros"] or "Macros", GSE.Static.Icons.Macros)
     end
-    local source = GSE.Store("macro")
-    if node.value > GSE.GetMaxAccountMacros() then
-        source = source[GSE.CharacterMacroBucketKey()] or {}
-    end
-    local element = source[node.name]
-    if not (GSE.IsStoredMacroNode(element) and type(element.GSEProtected) ~= "string") then
+    local draft = macroDraft(editframe, node)
+    editframe.activeMacroName = node.name
+    editframe:SetOpenElement("macro", node.name)
+    if not draft.element then
         local note = UI:Create("Label")
         note:SetText(L["Tick Manage Macro with GSE on its Configuration page to give this macro notes."])
         note:SetFullWidth(true)
         container:AddChild(note)
         return
     end
-    GSE.UpgradeMacro(element, node.name)
-    editframe.activeMacroName = node.name
-    editframe:SetOpenElement("macro", node.name)
-    local meta = element.MetaData
+    local meta = draft.element.MetaData
     GSE.GUI.DrawNotesPage(editframe, container, {
         meta = meta,
         key = "Notes",
         readOnly = not GSE.isEmpty(meta.Help) and meta.Help or nil,
         linkTip = L["Website or forum URL where a player can get more information or ask questions about this macro."],
-        onCommit = function() GSE.EnqueueOOC({["action"] = "updatemacro", ["node"] = element}) end,
-        height = height,
+        onCommit = function() markPending(editframe, draft) end,
+        height = height - NOTES_SAVE_ROW_HEIGHT,
     })
+    addSaveRow(editframe, container, draft)
 end
 
 -- ---------------------------------------------------------------------------
@@ -622,29 +783,25 @@ function GSE.GUI.SetupMacro(editframe)
         editframe.macroElementPath = elementPath
         return showMacro(editframe, node, container, index)
     end
-    editframe.macroVersions = macroVersions
-    -- New Version: a copy of the Default version, at the end. Returns its
-    -- index, or nil for a sealed macro.
+    editframe.macroVersions = function(name, slot) return macroVersions(editframe, name, slot) end
+    -- New Version: a copy of the Default version, at the end of the draft, as
+    -- for a variable: part of the unsaved macro until Save. Returns its index,
+    -- or nil for a sealed macro.
     editframe.newMacroVersion = function(name, slot, icon, text)
-        local stored = GSE.Store("macro")
-        if slot > GSE.GetMaxAccountMacros() then
-            local charKey = GSE.CharacterMacroBucketKey()
-            stored[charKey] = stored[charKey] or {}
-            stored = stored[charKey]
-        end
-        local element = stored[name]
-        if type(element) == "table" and type(element.GSEProtected) == "string" then return nil end
-        if not GSE.IsStoredMacroNode(element) then
-            element = GSE.NewMacroNode(name, icon, text, slot)
-            stored[name] = element
-        end
-        GSE.UpgradeMacro(element, name)
+        local draft = macroDraft(editframe, {value = slot, name = name, icon = icon, text = text})
+        local element = draft.element
+        if not element then return nil end
+        -- Copy what the Default version compiles to now, not before its last edit.
+        for version, typed in pairs(draft.uncompiled) do compileManagedVersion(draft, version, typed) end
         local default = tonumber(element.MetaData.Default) or 1
         local copy = GSE.CloneSequence(element.Versions[default] or element.Versions[1] or {})
         copy.Label = nil
         table.insert(element.Versions, copy)
-        GSE.EnqueueOOC({["action"] = "updatemacro", ["node"] = element})
+        markPending(editframe, draft)
         return #element.Versions
+    end
+    editframe.confirmDeleteMacro = function(name, container)
+        confirmDeleteMacro(editframe, name, container)
     end
     editframe.buildMacroMenu = function() return buildMacroMenu(editframe) end
 end
