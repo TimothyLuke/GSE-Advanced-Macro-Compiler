@@ -408,6 +408,9 @@ GSE.GUIAdvancedExport = function(exportframe, objectname, exportCategory)
 
     VariableDropDown:SetMultiselect(true)
     VariableDropDown:SetLabel(L["Variables"])
+    -- GSE's own list, as the two beside it: Blizzard's menu opens under this
+    -- window.
+    if VariableDropDown.SetMaxVisibleItems then VariableDropDown:SetMaxVisibleItems(20) end
     VariableDropDown:SetCallback(
         "OnValueChanged",
         function(obj, event, key, checked)

@@ -3614,6 +3614,17 @@ local function createDropdown()
         if widget.RefreshDropdownList then widget:RefreshDropdownList() end
     end
 
+    -- The box's text, on the widget's own button (no Blizzard dropdown): from
+    -- the left edge to the arrow, left justified.
+    local function pinButtonTextLeft()
+        local text, arrow = button:GetFontString(), button.dropdownArrow
+        if not (text and arrow) then return end
+        text:ClearAllPoints()
+        text:SetPoint("LEFT", button, "LEFT", STYLE.padLarge, 0)
+        text:SetPoint("RIGHT", arrow, "LEFT", -STYLE.padXXS, 0)
+        text:SetJustifyH("LEFT")
+    end
+
     local function positionDropdownStyle(compact)
         button:Show()
         button:EnableMouse(true)
@@ -3702,12 +3713,8 @@ local function createDropdown()
         end
         button.dropdownArrow = arrow
 
-        local text = button:GetFontString()
-        if text then
-            text:ClearAllPoints()
-            text:SetPoint("LEFT", button, "LEFT", STYLE.padLarge, 0)
-            text:SetPoint("RIGHT", arrow, "LEFT", -STYLE.padXXS, 0)
-            text:SetJustifyH("LEFT")
+        if button:GetFontString() then
+            pinButtonTextLeft()
             applyNormalAccentButtonText(button)
         end
     end
@@ -4471,6 +4478,33 @@ local function createDropdown()
         end
     end
 
+    -- A dropdown from the pool comes out as it was built: no items, one choice
+    -- at a time, its label showing, its text on the left. The pool keeps the
+    -- fields a widget was built with and cannot see what was done to its
+    -- frames, so the next user got the last one's items (AddItem adds to
+    -- them), its compact layout with the label hidden, its greyed box and
+    -- its centred text. Run when the widget is released and again when it is
+    -- handed out.
+    widget.__gseResetState = function()
+        hideDropdownList()
+        widget.list, widget.order = {}, {}
+        widget.disabledItems, widget.buttonTextMap = {}, {}
+        widget.value = nil
+        widget.multiselect = false
+        widget.useDropdownList = false
+        widget.height, widget.explicitHeight = nil, nil
+        if widget.nativeDropdown then
+            if UIDropDownMenu_JustifyText then UIDropDownMenu_JustifyText(widget.nativeDropdown, "LEFT") end
+        else
+            pinButtonTextLeft()
+        end
+        if not applyNativeDropdownStyle(false) then applyDropdownStyle(false) end
+        widget:SetDisabled(false)
+        -- A combo box is built with its own list (builtMaxVisibleItems); this
+        -- also redraws the box's text.
+        widget:SetMaxVisibleItems(widget.builtMaxVisibleItems)
+    end
+
     -- Try Blizzard native dropdown first; fall back to custom implementation when
     -- UIDropDownMenu_* globals are absent (Retail 11.x+ removed them).
     if not applyNativeDropdownStyle(false) then
@@ -4488,6 +4522,8 @@ local function createComboBox()
     local widget = createDropdown()
     widget.type = "ComboBox"
     -- The dropdown's own list, opened from the arrow (or its click overlay).
+    -- builtMaxVisibleItems: what the pool's reset puts back.
+    widget.builtMaxVisibleItems = 20
     widget:SetMaxVisibleItems(20)
     local frame = widget.frame
     local native = widget.nativeDropdown

@@ -1124,28 +1124,6 @@ showKeybindPanel = function(editframe, specialization, loadout, rightContainer)
         -- overrides panel comes back with its native frame still greyed (the
         -- pool reset only re-enables the custom button).  Enable explicitly.
         sequence:SetDisabled(false)
-
-        -- Centre the selected value in the field.  applyDropdownStyle pins its
-        -- text hard left (LEFT + padLarge, RIGHT at the arrow); span it
-        -- symmetrically about the field centre instead, with the left inset
-        -- matched to the arrow's measured width so a long sequence name still
-        -- stops short of the arrow rather than running under it.  Set after
-        -- SetDropdownStyle, which is what creates the arrow.  refresh() only
-        -- re-colours the text, so this survives a value change.
-        local sequenceButton = sequence.button
-        local sequenceArrow = sequenceButton and sequenceButton.dropdownArrow
-        local sequenceText = sequenceButton and sequenceButton:GetFontString()
-        if sequence.nativeDropdown and UIDropDownMenu_JustifyText then
-            -- Native template: NativeUI justifies it LEFT once at creation and
-            -- never again, so this holds across value changes.
-            UIDropDownMenu_JustifyText(sequence.nativeDropdown, "CENTER")
-        elseif sequenceText and sequenceArrow then
-            local inset = (sequenceArrow:GetWidth() or 0) + 2
-            sequenceText:ClearAllPoints()
-            sequenceText:SetPoint("LEFT", sequenceButton, "LEFT", inset, 0)
-            sequenceText:SetPoint("RIGHT", sequenceArrow, "LEFT", -2, 0)
-            sequenceText:SetJustifyH("CENTER")
-        end
         keybind:SetHeight(KB_ROW_HEIGHT)
         remove:SetHeight(KB_ROW_HEIGHT)
 
@@ -2120,9 +2098,6 @@ showOverridePanel = function(editframe, specialization, loadout, rightContainer)
 
     local function compactDropdown(dropdown)
         if dropdown.SetDropdownStyle then dropdown:SetDropdownStyle(true) end
-        if dropdown.nativeDropdown and UIDropDownMenu_JustifyText then
-            UIDropDownMenu_JustifyText(dropdown.nativeDropdown, "CENTER")
-        end
         -- Dropdown is pooled.  SetDisabled(true) -- the State column when a
         -- button has no states -- greys the NATIVE frame via
         -- UIDropDownMenu_DisableDropDown, and the pool's reset re-enables
