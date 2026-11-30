@@ -149,9 +149,14 @@ function GSE.GetSpecNames()
     return keyset
 end
 
---- Returns the Character Name in the form Player@server
+--- Returns the Character Name in the form Player@server, or Player alone
+--- where the client gives no realm name: WoW Forever from 1.60.1 returns ""
+--- from GetRealmName, which left a trailing "@".
 function GSE.GetCharacterName()
-    return GetUnitName("player", true) .. "@" .. GetRealmName()
+    local name = GetUnitName("player", true)
+    local realm = GetRealmName and GetRealmName() or ""
+    if realm == "" then return name end
+    return name .. "@" .. realm
 end
 
 --- The one identity for "this character": the player GUID.

@@ -9,7 +9,7 @@ local L = GSE.L
 function GSE.GUIShowTransmissionGui(inckey, editframe)
   local UI = GSE.UI
 
-  local transauthor = GetUnitName("player", true) .. "@" .. GetRealmName()
+  local transauthor = GSE.GetCharacterName()
 
   local transmissionFrame = UI:Create("Frame")
   transmissionFrame.frame:SetFrameStrata("MEDIUM")
