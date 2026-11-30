@@ -2489,7 +2489,7 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
         end
         do
             -- The tree whole, or cut down to the open tab's part. Never
-            -- chosen is whole: an install from before the tabs.
+            -- chosen is whole, as a new install is set.
             local function GetValue() return GSEOptions.EditorFullTree ~= false end
             local function SetValue(value)
                 GSEOptions.EditorFullTree = value and true or false

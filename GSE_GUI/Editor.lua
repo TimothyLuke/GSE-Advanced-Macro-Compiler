@@ -2162,10 +2162,10 @@ end
 -- Two settings, each its own (Options, Windows & Layout; Timothy,
 -- 2026-11-24). Show the Full Tree (GSEOptions.EditorFullTree): the tree is
 -- whole, as it was before the tabs, and a tab opens its part of it rather
--- than cutting the tree down to it. On unless turned off: an install from
--- before the tabs keeps the tree it had, and only a new install starts with
--- it off (GSE/API/InitialOptions.lua). Hide the Editor's Tabs
--- (GSEOptions.HideEditorTabs): the tabs go, and nothing else -- but with no
+-- than cutting the tree down to it. On unless turned off, for a new install
+-- (GSE/API/InitialOptions.lua) and one from before the tabs alike (Timothy,
+-- 2026-12-01). Hide the Editor's Tabs (GSEOptions.HideEditorTabs): off
+-- unless turned on. The tabs go, and nothing else -- but with no
 -- tab to turn it by, a tree cut down to one part would be all there is, so
 -- the tree is whole then too, and has its Import row.
 --
@@ -2198,8 +2198,8 @@ function GSE.GUI.EditorTabsHidden()
 end
 
 --- Whether the tree is whole -- every tab's part in it -- not cut down to
---- the open tab: unless turned off (never chosen is an install from before
---- the tabs: whole), or the tabs are off and nothing could turn it.
+--- the open tab: unless turned off (never chosen is whole), or the tabs
+--- are off and nothing could turn it.
 function GSE.GUI.EditorTreeWhole()
     return (GSEOptions ~= nil and GSEOptions.EditorFullTree ~= false) or GSE.GUI.EditorTabsHidden()
 end

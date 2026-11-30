@@ -232,16 +232,24 @@ describe("the Editor's tabs", function()
     GSE.GUI.EditorTabsHidden = assert(compile("local GSEOptions = ...\nreturn function()\n" .. hiddenFn .. "\nend"))(options)
     local whole = assert(compile("local GSE, GSEOptions = ...\nreturn function()\n" .. wholeFn .. "\nend"))(GSE, options)
     assert.is_true(whole(), "never chosen: an install from before the tabs keeps its whole tree")
-    assert.is_false(GSE.GUI.EditorTabsHidden(), "the full tree leaves the tabs showing")
+    assert.is_false(GSE.GUI.EditorTabsHidden(), "never chosen: the tabs show, and the full tree leaves them showing")
     options.EditorFullTree = false
-    assert.is_false(whole(), "turned off, and on a new install: the tabs, each with its own part of the tree")
+    assert.is_false(whole(), "turned off: the tabs, each with its own part of the tree")
     options.EditorFullTree = true
     assert.is_true(whole())
     options.EditorFullTree, options.HideEditorTabs = false, true
     assert.is_true(GSE.GUI.EditorTabsHidden())
     assert.is_true(whole(), "no tab to turn the tree by")
     local defaults = assert(readSource("GSE/API/InitialOptions.lua"):match("\nfunction GSE%.SetDefaultOptions%(%)\n(.-)\nend\n"))
-    assert.truthy(defaults:find("    GSEOptions.EditorFullTree = false\n", 1, true), "a new install starts on the tabs' own trees")
+    assert.truthy(defaults:find("    GSEOptions.EditorFullTree = true\n", 1, true), "a new install starts on the full tree")
+    assert.falsy(defaults:find("EditorFullTree = false", 1, true))
+    assert.truthy(defaults:find("    GSEOptions.HideEditorTabs = nil\n", 1, true), "and with the tabs, which a reset puts back")
+    assert.falsy(defaults:find("HideEditorTabs = true", 1, true))
+    -- Nothing run on an upgrade touches either, so an install from before
+    -- the tabs keeps no value: the full tree, and the tabs.
+    local oneoff = readSource("GSE/API/OneOffEvents.lua")
+    assert.falsy(oneoff:find("EditorFullTree", 1, true))
+    assert.falsy(oneoff:find("HideEditorTabs", 1, true))
     local options_lua = readSource("GSE_Options/Options.lua")
     assert.truthy(options_lua:find("local function GetValue() return GSEOptions.EditorFullTree ~= false end", 1, true))
     assert.truthy(options_lua:find("GSEOptions.EditorFullTree = value and true or false\n"
