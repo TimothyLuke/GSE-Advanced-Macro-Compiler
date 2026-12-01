@@ -402,11 +402,14 @@ describe("the Editor's tabs", function()
         EditorTabsHidden = function() return hidden == true end },
         ShowImport = function() drawn[#drawn + 1] = "import window" end,
         ShowKeyBindings = function(editframe) drawn.bindings = editframe end }
-      local open = assert(compile("local GSE, L, SetSequenceEditorOpenPreference, Statics = ...\n"
+      local roomBody = assert(editor:match("\nlocal function editorPageRoom%(editframe%)\n(.-)\nend\n"),
+        "editorPageRoom not found")
+      local pageRoom = assert(compile("return function(editframe)\n" .. roomBody .. "\nend"))()
+      local open = assert(compile("local GSE, L, SetSequenceEditorOpenPreference, Statics, editorPageRoom = ...\n"
         .. "return function(editframe, page)\n" .. body .. "\nend"))(GSE,
         setmetatable({}, { __index = function(_, k) return k end }),
-        function(isOpen, mode) saved[#saved + 1] = mode end, { Icons = { Keybindings = "key" } })
-      return open, drawn, saved
+        function(isOpen, mode) saved[#saved + 1] = mode end, { Icons = { Keybindings = "key" } }, pageRoom)
+      return open, drawn, saved, pageRoom
     end
     local function paged()
       local w = window()
@@ -561,6 +564,61 @@ describe("the Editor's tabs", function()
       assert.truthy(tree:find("local SECTION_HEADER_LEFT    = 10 ", 1, true), "10 of the 55")
       assert.truthy(tree:find("local SECTION_HEADER_TOP     = 10 ", 1, true), "10 of the 11")
       assert.truthy(draw:find('outer:SetCallback("OnRelease", function()\n        if GSE.HideKeybindGuide then GSE.HideKeybindGuide() end', 1, true))
+    end)
+
+    -- "the Sub Import Window is not resizing with the editor when resizing"
+    -- (Larry, 2026-12-01): the paste box kept the size it had when the page
+    -- opened, until the tab was left and come back to.
+    it("sizes the Import page to the Editor again when the Editor is resized", function()
+      local import = readSource("GSE_GUI/Import.lua")
+      local body = assert(import:match("\nlocal function pageRoom%(host, room%)\n(.-)\nend\n"), "pageRoom not found")
+      local room = assert(compile("return function(host, room)\n" .. body .. "\nend"))()
+      assert.are.equal(500, room({ gseRoom = 500 }, 300), "the page's own height, as it is now")
+      assert.are.equal(300, room({}, 300), "a page that keeps none: what was handed in")
+      assert.are.equal(300, room(nil, 300), "the Import window")
+      -- The page keeps its height on its own group, and its fit changes it.
+      local draw = assert(import:match("\nfunction GSE%.GUI%.DrawImportPage%(container, room%)\n(.-)\nend\n"))
+      assert.truthy(draw:find("  outer.gseRoom = (room or 0) - 20\n  LandingPage(outer, outer.gseRoom)\n", 1, true))
+      assert.truthy(draw:find("    outer.gseRoom = (newRoom or 0) - 20\n    if outer.gseFit then outer.gseFit() end\n", 1, true))
+      -- The paste box, with what is in it, and a collection's list.
+      assert.truthy(import:find("      pastePanel:SetHeight(height)\n      importsequencebox:SetHeight(height - 40)\n", 1, true))
+      assert.truthy(import:find("      scrollContainer:SetHeight(math.max(160, (pageRoom(host) or 0) - 52))\n", 1, true))
+      -- The Editor calls a page's fit, whichever page it is, as the window
+      -- is sized (a drag included, as for the sequence page).
+      assert.truthy(editor:find("editframe.fitPage = GSE.GUI.DrawImportPage(container, editorPageRoom(editframe))", 1, true))
+      assert.truthy(editor:find("        if editframe.editorPage and editframe.fitPage then\n"
+        .. "            editframe.fitPage(editorPageRoom(editframe))\n", 1, true))
+      assert.truthy(editor:find("            -- the sequence page does (Larry, 2026-12-01).\n            fitEditorPage()\n", 1, true))
+      assert.is_nil(editor:find("if not editframe.resizing then fitEditorPage() end", 1, true))
+    end)
+
+    -- Straight after a reload onto the Import tab no sequence page has been
+    -- drawn, so there is no GetScrollAreaHeight: the page was told it had no
+    -- room, and its box was as small as it goes and stayed so (Larry,
+    -- 2026-12-01).
+    it("reads the pane's height for a page with no sequence page drawn before it", function()
+      local _, _, _, room = page()
+      local pane = { GetHeight = function() return 720 end }
+      assert.are.equal(700, room({ treeContainer = { content = pane } }), "the pane's own, less its margin")
+      assert.are.equal(480, room({ GetScrollAreaHeight = function() return 480 end, treeContainer = { content = pane } }),
+        "the sequence page's measure where there is one")
+      assert.are.equal(495, room({ Height = 600, treeContainer = { content = { GetHeight = function() return 0 end } } }),
+        "a pane not laid out yet: from the window's height")
+      assert.are.equal(655, room({}), "nothing known: the window's usual height")
+    end)
+
+    -- The Editor sizes the sequence page's two boxes on every resize, by the
+    -- names it kept them under. A page is built of the same reused boxes once
+    -- they are let go, so the resize sized the page's own: measured in game
+    -- (2026-12-01), the Import page's row of buttons was set to 650, 716, 696
+    -- and 776 high with the pane at 703, 768, 748 and 829.
+    it("lets go of the sequence page's boxes when a page opens, before the page is drawn", function()
+      local s = assert(editor:find("function GSE.GUI.OpenEditorPage(editframe, page)", 1, true))
+      local body = editor:sub(s, assert(editor:find("\nend\n", s, true)))
+      local released = assert(body:find("container:ReleaseChildren()", 1, true))
+      local dropped = assert(body:find("editframe.scroller, editframe.baseContainer = nil, nil", 1, true))
+      local drawn = assert(body:find("GSE.GUI.DrawImportPage(container,", 1, true))
+      assert.is_true(released < dropped and dropped < drawn)
     end)
 
     it("draws the import page's paste box in the Editor, leaving the Import window to the rest", function()
