@@ -5798,11 +5798,27 @@ local function createTreeGroup()
     local function updateChevron()
         chevron:SetTexture(navVisible and CHEVRON_RIGHT or CHEVRON_LEFT)
     end
-    -- chevronFrame sits one strata tier above the editor frame, so it clears
-    -- its border/backdrop children, at a level a fixed amount above the
-    -- frame's current base level.
-    local STRATA_ABOVE = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", HIGH = "DIALOG",
-        DIALOG = "FULLSCREEN", FULLSCREEN = "FULLSCREEN_DIALOG", FULLSCREEN_DIALOG = "TOOLTIP" }
+    -- The arrow is its window's child, in its window's strata, over the
+    -- window's border: under any other window that is over the Editor. A
+    -- strata above, it showed through WoW's Options lying over the Editor
+    -- (Larry, 2026-12-01).
+    --
+    -- What draws over what between two windows is NOT their frame levels. WoW
+    -- draws each window whole, in the order they were last brought forward.
+    -- Measured in game (2026-12-01): with the arrow hidden under the tree's
+    -- edge and with it showing, the levels read the same -- window 1, tree
+    -- panel 2, the tree's highest piece 511, the window's 532, the arrow 603.
+    -- The tree's edge lies over the arrow's place, so the arrow shows only
+    -- while its window was brought forward after the tree: windowOverTree.
+    local CHEVRON_LEVELS_ABOVE = 601
+    -- The docked tree and its window brought forward, the window last.
+    local function windowOverTree()
+        if not navWindow:IsShown() or navWindow.GSESideDetached then return end
+        local win = getEditorFrame() or frame
+        if not win:IsShown() then return end
+        if navWindow.Raise then navWindow:Raise() end
+        if win.Raise then win:Raise() end
+    end
     local function syncChevronStrata()
         -- The chevron must clear the MAIN editor window's NineSlice border
         -- (level ~500) and chrome (~532). The left nav is created inside the
@@ -5812,25 +5828,18 @@ local function createTreeGroup()
         -- editor window is wired up.
         local win = getEditorFrame() or frame
         local s = win:GetFrameStrata() or "MEDIUM"
-        local base = win:GetFrameLevel() or 0
-        -- The arrow one strata above its window: the tree panel is a window of
-        -- its own in the window's strata, and its edge lies over the arrow's.
-        -- And not the window's child. As its child the arrow went back under
+        -- The window's child, so that it is under whatever is over its
+        -- window, and in its strata. As the window's child it went back under
         -- the tree whenever the tree was collapsed and opened again, and came
-        -- right when the window was resized (Larry, 2026-11-23): what is done
-        -- to the window's strata reaches its children, and holding the
-        -- arrow's with SetFixedFrameStrata did not keep it (asked for while
-        -- held, HIGH read back as MEDIUM). A frame of the screen's keeps the
-        -- strata it is given. It follows the window by its scale, by the
-        -- hooks that show and hide it with the tree's area, and by this.
-        if chevronFrame:GetParent() ~= UIParent then
-            if chevronFrame.SetFixedFrameStrata then chevronFrame:SetFixedFrameStrata(false) end
-            chevronFrame:SetParent(UIParent)
+        -- right when the window was resized (Larry, 2026-11-23): opening the
+        -- tree brought the tree forward last, and the drag on the window's
+        -- corner brought the window forward again (see windowOverTree).
+        if chevronFrame:GetParent() ~= win then
+            chevronFrame:SetParent(win)
+            chevronFrame:SetScale(1)
         end
-        local screenScale = UIParent:GetEffectiveScale()
-        if screenScale and screenScale > 0 then chevronFrame:SetScale(win:GetEffectiveScale() / screenScale) end
-        chevronFrame:SetFrameStrata(STRATA_ABOVE[s] or s)
-        chevronFrame:SetFrameLevel(base + 601)
+        chevronFrame:SetFrameStrata(s)
+        chevronFrame:SetFrameLevel(math.min(10000, (win:GetFrameLevel() or 0) + CHEVRON_LEVELS_ABOVE))
         chevronFrame:SetShown(frame:IsVisible() and not (navTucked or (GSE.GUI and GSE.GUI.navDetached)))
         -- The close button's size, and as far in from the window's left edge
         -- as the close button is from its right, half way down the window
@@ -5867,8 +5876,8 @@ local function createTreeGroup()
     end)
     frame:HookScript("OnHide",      function() chevronFrame:Hide() end)
     frame:HookScript("OnMouseDown", function() syncChevronStrata() end)
-    -- IsVisible, not IsShown: the arrow is not the window's child, so it does
-    -- not go with a window that is hidden.
+    -- IsVisible, not IsShown: the arrow is the window's child and not the
+    -- tree area's, so it does not go with a tree area that is hidden.
     if not frame:IsVisible() then chevronFrame:Hide() end
     syncChevronStrata()
 
@@ -5877,9 +5886,16 @@ local function createTreeGroup()
         origToggle()
         updateChevron()
         syncChevronStrata()
+        -- Opened: the tree has just come forward over its window and the
+        -- arrow (Larry, 2026-12-01). Now, and once more when it is up.
+        windowOverTree()
+        C_Timer.After(0, windowOverTree)
     end
     -- The tree shown or hidden by anything else (a tab that tucks it away).
-    navWindow:HookScript("OnShow", function() syncChevronStrata() end)
+    navWindow:HookScript("OnShow", function()
+        syncChevronStrata()
+        windowOverTree()
+    end)
     navWindow:HookScript("OnHide", function() syncChevronStrata() end)
     widget.ToggleNavWindow = toggleNavWindow
 
