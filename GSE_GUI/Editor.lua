@@ -2351,8 +2351,15 @@ local function editorTabList()
             click = function(editframe) GSE.ShowMacros(editframe) end },
         { key = "bindings", icon = Statics.Icons.Keybindings, text = L["Bindings"],
             click = function(editframe) GSE.ShowKeyBindings(editframe) end },
+        -- Options is WoW's window. Open already, behind the Editor, it is
+        -- brought forward (Larry, 2026-12-01): the click did nothing to see.
+        -- Opening, WoW layers it itself.
         { key = "options", icon = Statics.Icons.Options, text = L["Options"],
-            click = function() GSE.OpenOptionsPanel() end },
+            click = function()
+                local panel = _G.SettingsPanel
+                local wasOpen = panel and panel.IsShown and panel:IsShown()
+                if GSE.OpenOptionsPanel() and wasOpen and panel.Raise then panel:Raise() end
+            end },
     }
 end
 
