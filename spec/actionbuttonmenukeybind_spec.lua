@@ -457,6 +457,32 @@ describe("action button right-click menu: more than one state", function()
       "an empty button: Default ticked last time is not carried into a stance")
   end)
 
+  -- "the top assignment should include the icon of the assigned Sequence"
+  -- (Larry, 2026-12-01): the title has the picture its row in the list has.
+  it("draws the assigned sequence's title with the picture its list row has", function()
+    local body = assert(menu:match("\n        local function sequenceIconText%(specID%)\n(.-)\n        end\n"))
+    local specIcons = { [70] = 135873 }
+    local env = setmetatable({
+      classIconText = "|A:classicon-paladin:16:16|a ",
+      GetSpecializationInfoByID = function(id) return id, "n", "d", specIcons[id] end,
+    }, { __index = _G })
+    local chunk = assert(loadstring("return function(specID)\n" .. body .. "\nend"))
+    setfenv(chunk, env)
+    local icon = chunk()
+    assert.are.equal("|T135873:16:16|t ", icon(70))
+    assert.are.equal("|A:classicon-paladin:16:16|a ", icon(2), "a class id: the class's")
+    assert.are.equal("|A:classicon-paladin:16:16|a ", icon(nil))
+    assert.are.equal("|A:classicon-paladin:16:16|a ", icon(71), "a spec with no picture")
+    assert.truthy(menu:find("local iconText = sequenceIconText(entry.specID)", 1, true), "the list rows")
+    assert.truthy(menu:find("                    if tostring(entry.id) == tostring(existingSequence) then\n"
+      .. "                        icon = sequenceIconText(entry.specID)", 1, true), "the title")
+    -- And no "GSE:" before it: only a GSE sequence can be there (Larry, the
+    -- same day).
+    assert.truthy(menu:find("rootDescription:CreateTitle(icon\n"
+      .. "                    .. (GSE.SequenceName(existingSequence) or existingSequence) .. where)", 1, true))
+    assert.is_nil(menu:find('CreateTitle(L["GSE"] .. ": "', 1, true))
+  end)
+
   it("ticks states with boxes, keeps the last tick, and hands every ticked state on", function()
     assert.truthy(menu:find("local create = multi and row.CreateCheckbox or row.CreateRadio", 1, true))
     assert.truthy(menu:find("if toStates[k] and #pickedStates() == 1 then return end", 1, true), "never none ticked")
