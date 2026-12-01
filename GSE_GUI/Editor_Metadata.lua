@@ -46,10 +46,18 @@ local DEPENDENCY_DATA_TOP_PADDING = 12
 local HEADER_ROW_HEIGHT = 26
 local HEADER_LABEL_WIDTH = 70
 local HEADER_FIELD_WIDTH = 360
+-- The drag icon stands right of the Sequence Name and Author boxes, a square
+-- as tall as the two together: two rows and the gap between them, less what a
+-- row keeps clear above and below its box. Its real size comes off the boxes
+-- (placeSequenceDragIcon); this is the room the rows keep for it.
+local HEADER_ROW_GAP = 2
+local HEADER_FLOW_GAP = 6
+local HEADER_ICON_SIZE = 2 * HEADER_ROW_HEIGHT + HEADER_ROW_GAP - 4
+local HEADER_ICON_GAP = 12
+-- Narrowest the two boxes shrink to on a page too narrow for them and the icon.
+local HEADER_FIELD_MIN_WIDTH = 200
 -- Gap between the two columns (Specialization / Disable Sequence, PvE / PvP).
 local METADATA_COLUMN_GAP = 24
--- The drag icon's slot under PvP: at least this tall.
-local DRAG_SLOT_MIN_HEIGHT = 150
 -- Narrowest a version dropdown may shrink to keep PvE and PvP side by side.
 local MIN_COLUMN_DROPDOWN_WIDTH = 130
 local NOTES_HELP_LINES = 19
@@ -888,17 +896,10 @@ local function attachSequenceDragIcon(editframe, hostRow)
             _G.NumberFontNormalSmallGray and "NumberFontNormalSmallGray" or "GameFontNormalSmall")
         sequenceDragIcon.hotKey:SetDrawLayer("OVERLAY", 7)
         sequenceDragIcon.hotKey:Hide()
-        -- "DRAG ME!" badge under the big Config icon
-        -- (centreSequenceDragIcon shows it). A child frame so it draws over the
+        -- "DRAG ME!" badge under the Config page's icon
+        -- (placeSequenceDragIcon shows it). A child frame so it draws over the
         -- icon's frame art; it takes no mouse, so dragging still grabs the icon.
-        -- A thin red line through behind the text, 12 past it each side.
         local badge = CreateFrame("Frame", nil, sequenceDragIcon)
-        badge.strip = badge:CreateTexture(nil, "BACKGROUND")
-        badge.strip:SetColorTexture(0.45, 0.12, 0.12, 0.6)
-        badge.strip:SetPoint("TOP", badge, "CENTER", 0, 0)
-        badge.strip:SetPoint("LEFT", badge, "LEFT", -12, 0)
-        badge.strip:SetPoint("RIGHT", badge, "RIGHT", 12, 0)
-        badge.strip:SetHeight(2)
         badge.text = badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         badge.text:SetPoint("CENTER", 0, 0)
         badge.text:SetText(L["DRAG ME!"])
@@ -957,30 +958,26 @@ local function attachSequenceDragIcon(editframe, hostRow)
     end)
 end
 
--- The icon sits centred in its slot under the PvP versions, as big as the slot
--- allows. The area frame (ours, not pooled) covers the slot widget's frame, so
--- it follows the layout and window resizes.
-local DRAG_ICON_BIG = 128
-local DRAG_ICON_MARGIN = 16
+-- The icon stands right of the Sequence Name and Author boxes (nameBox,
+-- authorBox: the two edit boxes), a square as tall as the two together
+-- (Larry, 2026-11-29). The area frame (ours, not pooled) runs from the top of
+-- the one box to the bottom of the other, so the icon takes its size from
+-- them, whatever height a skin gives a box.
 -- Under the icon, clear of the watermark in its corner: the badge, a gap
 -- above it.
 local DRAG_BELOW_GAP = 2
--- The area's OnSizeChanged is set once, so what a page changes (whether the
--- badge shows) is read off the icon, not captured here.
-local function fitIcon(icon, w, h)
-    if not (w and h and w > 0 and h > 0) then return end
-    local room = icon.belowRoom or 0
-    local size = math.floor(math.min(DRAG_ICON_BIG, w - DRAG_ICON_MARGIN, h - DRAG_ICON_MARGIN - room))
-    setDragIconSize(icon, math.max(DRAG_ICON_SIZE, size))
+local function fitIcon(icon, h)
+    if not (h and h > 0) then h = HEADER_ICON_SIZE end
+    setDragIconSize(icon, math.max(DRAG_ICON_SIZE, math.floor(h + 0.5)))
 end
-local function centreSequenceDragIcon(editframe, slot)
+local function placeSequenceDragIcon(editframe, nameBox, authorBox)
     local sequenceDragIcon = editframe and editframe.sequenceDragIcon
-    if not (sequenceDragIcon and slot) then return end
+    if not (sequenceDragIcon and nameBox and authorBox) then return end
     -- Each editor's icon has its own area.
     local sequenceDragArea = sequenceDragIcon.area
     if not sequenceDragArea then
         sequenceDragArea = CreateFrame("Frame")
-        sequenceDragArea:SetScript("OnSizeChanged", function(_, w, h) fitIcon(sequenceDragIcon, w, h) end)
+        sequenceDragArea:SetScript("OnSizeChanged", function(_, _, h) fitIcon(sequenceDragIcon, h) end)
         sequenceDragIcon.area = sequenceDragArea
     end
     -- The badge only when the icon can be dragged: otherwise it is the GSE
@@ -994,17 +991,19 @@ local function centreSequenceDragIcon(editframe, slot)
     badge:ClearAllPoints()
     badge:SetPoint("TOP", sequenceDragIcon, "BOTTOM", 0, -DRAG_BELOW_GAP)
     badge:SetShown(live)
-    sequenceDragIcon.belowRoom = live and (DRAG_BELOW_GAP + badge:GetHeight()) or 0
-    sequenceDragArea:SetParent(slot.frame:GetParent())
+    sequenceDragArea:SetParent(sequenceDragIcon:GetParent())
     sequenceDragArea:ClearAllPoints()
-    sequenceDragArea:SetAllPoints(slot.frame)
+    sequenceDragArea:SetPoint("TOPLEFT", nameBox, "TOPRIGHT", HEADER_ICON_GAP, 0)
+    sequenceDragArea:SetPoint("BOTTOMLEFT", authorBox, "BOTTOMRIGHT", HEADER_ICON_GAP, 0)
+    sequenceDragArea:SetWidth(1)
+    -- Its last parent was a pooled frame, which hides what it did not make.
+    sequenceDragArea:Show()
     sequenceDragIcon:ClearAllPoints()
-    -- Icon and badge centred together in the slot.
-    sequenceDragIcon:SetPoint("CENTER", sequenceDragArea, "CENTER", 0, sequenceDragIcon.belowRoom / 2)
+    sequenceDragIcon:SetPoint("TOPLEFT", sequenceDragArea, "TOPLEFT", 0, 0)
     -- OnSizeChanged does not fire when the area comes out the same size as last
     -- time, and attachSequenceDragIcon has just set the icon back to its small
     -- size.
-    fitIcon(sequenceDragIcon, sequenceDragArea:GetSize())
+    fitIcon(sequenceDragIcon, sequenceDragArea:GetHeight())
 end
 
 -- "Disable Sequence", centred at the bottom of the Config page. A real child
@@ -1087,6 +1086,7 @@ local function addSequenceNameEditor(editframe, container, width)
     nameeditbox:SetCallback("OnLeave", function() GSE.ClearTooltip(editframe) end)
     editframe.nameeditbox = nameeditbox
     container:AddChild(nameeditbox)
+    return nameeditbox
 end
 
 local function addAuthorEditor(editframe, container, width)
@@ -1113,6 +1113,7 @@ local function addAuthorEditor(editframe, container, width)
         end
     )
     container:AddChild(authoreditbox)
+    return authoreditbox
 end
 
 -- The rule itself (which host, what replaces it) lives in Storage.lua with
@@ -1414,7 +1415,7 @@ local function drawMetadataTab(editframe, container)
     -- section below starts right after them.
     -- The page's full-width rows span the content width less the side paddings
     -- the editor applies (CONFIG_CONTENT_LEFT_PADDING each side); PvE and PvP
-    -- each take half of that, so the drag icon centres in the right half.
+    -- each take half of that.
     local pageWidth = contentWidth - 2 * CONFIG_CONTENT_LEFT_PADDING
     local halfColumnWidth = math.floor((pageWidth - METADATA_COLUMN_GAP) / 2)
     local columnRoom = halfColumnWidth - METADATA_VERSION_ROW_INDENT - 8 - columnExtraWidth
@@ -1538,7 +1539,7 @@ local function drawMetadataTab(editframe, container)
         return row
     end
 
-    -- PvE and PvP side by side; the drag icon's slot under PvP.
+    -- PvE and PvP side by side.
     local headerBlock = METADATA_HEADER_HEIGHT + 10
     local pveHeight = headerBlock + #pveVersionConfigs * INLINE_ROW_HEIGHT
     local columnWidth = math.max(fieldColumnWidth, halfColumnWidth)
@@ -1552,8 +1553,7 @@ local function drawMetadataTab(editframe, container)
     end
 
     local pvpRowsHeight = headerBlock + #pvpVersionConfigs * INLINE_ROW_HEIGHT
-    local dragSlotHeight = math.max(DRAG_SLOT_MIN_HEIGHT, pveHeight - pvpRowsHeight)
-    local pvpColumn = metadataColumn(columnWidth, pvpRowsHeight + dragSlotHeight)
+    local pvpColumn = metadataColumn(columnWidth, pvpRowsHeight)
     local pvpHeading = metadataHeading(T("PvP"), columnWidth)
     pvpHeading:SetFullWidth(true)
     pvpColumn:AddChild(pvpHeading)
@@ -1561,10 +1561,6 @@ local function drawMetadataTab(editframe, container)
     for _, cfg in ipairs(pvpVersionConfigs) do
         pvpColumn:AddChild(versionDropdown(cfg))
     end
-    local dragSlot = UI:Create("SimpleGroup")
-    dragSlot:SetFullWidth(true)
-    dragSlot:SetHeight(dragSlotHeight)
-    pvpColumn:AddChild(dragSlot)
 
     local splitColumns = addVersionColumns(container, pveColumn, pvpColumn, fieldColumnWidth, function(width)
         local ddWidth = columnDropdownWidth(width, labelWidth)
@@ -1588,7 +1584,6 @@ local function drawMetadataTab(editframe, container)
     if disableRow.SetFlowHAlign then disableRow:SetFlowHAlign("CENTER") end
     disableRow:AddChild(createDisableSequenceCheckbox(editframe))
     container:AddChild(disableRow)
-    centreSequenceDragIcon(editframe, dragSlot)
     splitColumns()
 end
 
@@ -1665,7 +1660,7 @@ local function headerFieldRow(container, labelText, labelWidth)
     row:SetLayout("Flow")
     row:SetFullWidth(true)
     row:SetHeight(HEADER_ROW_HEIGHT)
-    if row.SetFlowGap then row:SetFlowGap(6) end
+    if row.SetFlowGap then row:SetFlowGap(HEADER_FLOW_GAP) end
     if row.SetFlowPadding then row:SetFlowPadding(0, 0, 0, 0) end
     if row.SetFlowHAlign then row:SetFlowHAlign("CENTER") end
     if row.SetFlowVAlign then row:SetFlowVAlign("CENTER") end
@@ -1696,15 +1691,33 @@ GUIDrawMetadataEditor = function(editframe, container)
     local header = UI:Create("SimpleGroup")
     header:SetLayout("List")
     header:SetFullWidth(true)
-    if header.SetListGap then header:SetListGap(2) end
+    if header.SetListGap then header:SetListGap(HEADER_ROW_GAP) end
     if header.SetListPadding then header:SetListPadding(0, 0, 0, 0) end
     local labelWidth = headerLabelWidth()
-    local nameRow = headerFieldRow(header, T("Sequence Name"), labelWidth)
-    addSequenceNameEditor(editframe, nameRow, HEADER_FIELD_WIDTH)
-    addAuthorEditor(editframe, headerFieldRow(header, T("Author"), labelWidth), HEADER_FIELD_WIDTH)
+    -- Each row is label, box, then the icon's room, centred as one: the icon
+    -- stands in that room, right of both boxes. A page too narrow for it all
+    -- takes the width off the boxes, and a row never wraps.
+    local iconRoom = HEADER_ICON_GAP + HEADER_ICON_SIZE
+    local pageWidth = metadataContentWidth(editframe, container) - 2 * CONFIG_CONTENT_LEFT_PADDING
+    local boxWidth = math.max(HEADER_FIELD_MIN_WIDTH,
+        math.min(HEADER_FIELD_WIDTH, pageWidth - labelWidth - HEADER_FLOW_GAP - iconRoom))
+    local function fieldRow(labelText, addEditor)
+        local row = headerFieldRow(header, labelText, labelWidth)
+        row.flowNoWrap = true
+        local box = addEditor(editframe, row, boxWidth)
+        local room = UI:Create("Spacer")
+        -- The row's own gap stands between the box and this.
+        room:SetWidth(iconRoom - HEADER_FLOW_GAP)
+        room:SetHeight(1)
+        row:AddChild(room)
+        return box
+    end
+    local nameBox = fieldRow(T("Sequence Name"), addSequenceNameEditor)
+    local authorBox = fieldRow(T("Author"), addAuthorEditor)
     container:AddChild(header)
     -- The drag icon's frame is owned here and released with this block.
     attachSequenceDragIcon(editframe, header)
+    placeSequenceDragIcon(editframe, nameBox.editbox, authorBox.editbox)
 
     addMetadataSpacer(container, 16)
     drawMetadataTab(editframe, container)
