@@ -538,7 +538,14 @@ describe("the Editor's tabs", function()
     end)
 
     it("is where a reload goes; a reload on the guide's old page goes to Bindings", function()
-      assert.truthy(editor:find('    if mode == "import" and not GSE.GUI.EditorTabsHidden() then\n        GSE.GUI.OpenEditorPage(GSE.CreateEditor(), mode)\n', 1, true))
+      -- With its tree filled: a page fills none, and after a reload on the
+      -- Import tab the tree was empty until another tab was clicked (Larry,
+      -- 2026-12-01).
+      local s = assert(editor:find('    if mode == "import" and not GSE.GUI.EditorTabsHidden() then\n'
+        .. "        local editframe = GSE.CreateEditor()\n"
+        .. "        GSE.GUI.OpenEditorPage(editframe, mode)\n", 1, true))
+      local branch = editor:sub(s, assert(editor:find('    elseif mode == "import" then', s, true)))
+      assert.truthy(branch:find("        if editframe.ManageTree then editframe.ManageTree() end\n", 1, true))
       assert.truthy(editor:find('    elseif mode == "keybindings" or mode == "keybind" then\n        GSE.ShowKeyBindings()\n', 1, true))
     end)
 

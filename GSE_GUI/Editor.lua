@@ -8931,7 +8931,13 @@ local function RestoreSequenceEditorIfNeeded()
         mode = "sequences"
     end
     if mode == "import" and not GSE.GUI.EditorTabsHidden() then
-        GSE.GUI.OpenEditorPage(GSE.CreateEditor(), mode)
+        local editframe = GSE.CreateEditor()
+        GSE.GUI.OpenEditorPage(editframe, mode)
+        -- A new editor's tree is filled by the tab it opens on (ShowSequences
+        -- and the like). A page fills none: after a reload on the Import tab
+        -- the tree beside it was empty until another tab was clicked (Larry,
+        -- 2026-12-01).
+        if editframe.ManageTree then editframe.ManageTree() end
     elseif mode == "import" then
         -- No Import tab to come back on: the Editor, where it was.
         GSE.ShowSequences()
