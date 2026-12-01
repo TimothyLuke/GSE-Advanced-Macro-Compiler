@@ -303,8 +303,67 @@ local function SetActiveEditor(editframe)
             p:SetFrameLevel((editframe.frame:GetFrameLevel() or 0) + 1)
         end
     end
-    syncSidePanel(editframe.treeContainer and editframe.treeContainer.navWindowFrame)
+    local tree = editframe.treeContainer and editframe.treeContainer.navWindowFrame
+    syncSidePanel(tree)
+    -- A docked tree under its window: WoW draws the two whole, in the order
+    -- they were brought forward, and the tree's edge lies over the tree's
+    -- in/out arrow, which is the window's (NativeUI.lua, windowOverTree). A
+    -- floating tree stays over the window.
+    if tree and tree:IsShown() and not tree.GSESideDetached and editframe.frame.Raise then
+        editframe.frame:Raise()
+    end
     RefreshEditorActivation()
+end
+
+-- A click anywhere in an editor's window, or in its tree, brings the two
+-- forward together (Larry, 2026-12-01: a click on the window left its tree
+-- behind WoW's Options). WoW itself brings forward only the window that was
+-- clicked, and a click on anything inside a window -- a box, a button, the
+-- pane -- never reaches the window's own OnMouseDown. So the click is heard
+-- for the whole screen, and what is under the mouse is followed up to the
+-- window it belongs to.
+local function editorUnderMouse()
+    local focus
+    if _G.GetMouseFoci then
+        focus = _G.GetMouseFoci()[1]
+    elseif _G.GetMouseFocus then
+        focus = _G.GetMouseFocus()
+    end
+    local hops = 0
+    while focus and hops < 60 do
+        if focus.IsForbidden and focus:IsForbidden() then return nil end
+        for _, editframe in ipairs(GSE.GUI.editors or {}) do
+            local tree = editframe.treeContainer and editframe.treeContainer.navWindowFrame
+            if focus == editframe.frame or (tree and focus == tree) then return editframe end
+        end
+        focus = focus.GetParent and focus:GetParent()
+        hops = hops + 1
+    end
+    return nil
+end
+do
+    local watcher = CreateFrame("Frame")
+    -- pcall: an event a client does not have is an error to register.
+    if pcall(watcher.RegisterEvent, watcher, "GLOBAL_MOUSE_DOWN") then
+        -- WoW brings the clicked window forward itself, after this event: a
+        -- click in a docked tree would leave the tree over its window and
+        -- the arrow. So the order is set now, and again in this frame's
+        -- update, which comes after WoW's.
+        local clicked
+        local function settle(self)
+            self:SetScript("OnUpdate", nil)
+            local editframe = clicked
+            clicked = nil
+            if editframe and editframe.frame:IsShown() then SetActiveEditor(editframe) end
+        end
+        watcher:SetScript("OnEvent", function(self)
+            local editframe = editorUnderMouse()
+            if not editframe then return end
+            SetActiveEditor(editframe)
+            clicked = editframe
+            self:SetScript("OnUpdate", settle)
+        end)
+    end
 end
 
 local function ShouldUseModernEditorSkin()
@@ -2422,7 +2481,13 @@ local function createEditorTab(editframe, index, def, flat)
         self:PaintTab()
         GameTooltip:Hide()
     end)
-    tab:SetScript("OnClick", function() def.click(editframe) end)
+    tab:SetScript("OnClick", function()
+        -- A click on a tab brings the window forward and not the tree beside
+        -- it, a window of its own, which was left behind WoW's Options
+        -- (Larry, 2026-12-01): both come, as for a click on the window.
+        SetActiveEditor(editframe)
+        def.click(editframe)
+    end)
     return tab
 end
 
