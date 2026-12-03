@@ -444,6 +444,16 @@ importframe:SetCallback(
 importframe:SetLayout("List")
 importframe:AddChild(UI:Create("Label"))
 
+-- The height the Editor's Import page has now. The page keeps it on its own
+-- group (host.gseRoom, GSE.GUI.DrawImportPage) and changes it when the Editor
+-- is resized, so what is drawn later -- a collection's list, the paste box
+-- again after an import -- is sized to the window as it is then and not as
+-- it was when the page opened. room: what the caller was handed, for the
+-- Import window, which keeps none.
+local function pageRoom(host, room)
+  return host and host.gseRoom or room
+end
+
 -- Create the scrolling content area used by both import flows. Children added to
 -- the returned ScrollFrame scroll inside the fixed-height container, leaving the
 -- Import button (added to `importframe` directly) anchored at the bottom.
@@ -453,9 +463,14 @@ local function setupScrollContent(host, room)
   local scrollContainer
   if host then
     host:ReleaseChildren()
+    room = pageRoom(host, room)
     -- What the page has, less the Import button's row.
     scrollContainer = createImportPanel(math.max(160, (room or 0) - 52))
     host:AddChild(scrollContainer)
+    -- The Editor resized: the list is sized to the page again.
+    host.gseFit = function()
+      scrollContainer:SetHeight(math.max(160, (pageRoom(host) or 0) - 52))
+    end
   else
     importframe:ReleaseChildren()
     prepareImportFrame()
@@ -1251,14 +1266,25 @@ local function LandingPage(host, room)
   end
 
   local pastePanelHeight = hasBanner and 332 or 408
-  if inEditor then
-    -- What the Editor's page has, less the Import button's row and, with a
-    -- banner, the banner and its divider.
-    pastePanelHeight = math.max(160, (room or 0) - 52 - (hasBanner and 118 or 0))
+  -- What the Editor's page has, less the Import button's row and, with a
+  -- banner, the banner and its divider.
+  local function editorPasteHeight()
+    return math.max(160, (pageRoom(host, room) or 0) - 52 - (hasBanner and 118 or 0))
   end
+  if inEditor then pastePanelHeight = editorPasteHeight() end
   local pastePanel = createImportPanel(pastePanelHeight)
   local importsequencebox = UI:Create("MultiLineEditBox")
   local recbutton = UI:Create("Button")
+  if inEditor then
+    -- The Editor resized: the paste box is sized to the page again, with what
+    -- is in it (Larry, 2026-12-01: it kept the size it had when the page
+    -- opened, until the tab was left and come back to).
+    host.gseFit = function()
+      local height = editorPasteHeight()
+      pastePanel:SetHeight(height)
+      importsequencebox:SetHeight(height - 40)
+    end
+  end
 
   importsequencebox:SetLabel(L["GSE Collection to Import."])
   importsequencebox:SetHeight(pastePanelHeight - 40)
@@ -1337,7 +1363,16 @@ function GSE.GUI.DrawImportPage(container, room)
   if outer.SetListPadding then outer:SetListPadding(12, 10, 12, 10) end
   if outer.SetListGap then outer:SetListGap(8) end
   container:AddChild(outer)
-  LandingPage(outer, (room or 0) - 20)
+  outer.gseRoom = (room or 0) - 20
+  LandingPage(outer, outer.gseRoom)
+  -- The page's fit: called with the pane's new height when the Editor is
+  -- resized, it sizes what the page shows to it (the view's own gseFit).
+  return function(newRoom)
+    if not outer.parent then return end
+    outer.gseRoom = (newRoom or 0) - 20
+    if outer.gseFit then outer.gseFit() end
+    if container.DoLayout then container:DoLayout() end
+  end
 end
 
 -- Called by the login notification or the GSE menu to jump straight to the queue

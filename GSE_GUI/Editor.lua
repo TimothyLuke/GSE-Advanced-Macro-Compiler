@@ -303,8 +303,67 @@ local function SetActiveEditor(editframe)
             p:SetFrameLevel((editframe.frame:GetFrameLevel() or 0) + 1)
         end
     end
-    syncSidePanel(editframe.treeContainer and editframe.treeContainer.navWindowFrame)
+    local tree = editframe.treeContainer and editframe.treeContainer.navWindowFrame
+    syncSidePanel(tree)
+    -- A docked tree under its window: WoW draws the two whole, in the order
+    -- they were brought forward, and the tree's edge lies over the tree's
+    -- in/out arrow, which is the window's (NativeUI.lua, windowOverTree). A
+    -- floating tree stays over the window.
+    if tree and tree:IsShown() and not tree.GSESideDetached and editframe.frame.Raise then
+        editframe.frame:Raise()
+    end
     RefreshEditorActivation()
+end
+
+-- A click anywhere in an editor's window, or in its tree, brings the two
+-- forward together (Larry, 2026-12-01: a click on the window left its tree
+-- behind WoW's Options). WoW itself brings forward only the window that was
+-- clicked, and a click on anything inside a window -- a box, a button, the
+-- pane -- never reaches the window's own OnMouseDown. So the click is heard
+-- for the whole screen, and what is under the mouse is followed up to the
+-- window it belongs to.
+local function editorUnderMouse()
+    local focus
+    if _G.GetMouseFoci then
+        focus = _G.GetMouseFoci()[1]
+    elseif _G.GetMouseFocus then
+        focus = _G.GetMouseFocus()
+    end
+    local hops = 0
+    while focus and hops < 60 do
+        if focus.IsForbidden and focus:IsForbidden() then return nil end
+        for _, editframe in ipairs(GSE.GUI.editors or {}) do
+            local tree = editframe.treeContainer and editframe.treeContainer.navWindowFrame
+            if focus == editframe.frame or (tree and focus == tree) then return editframe end
+        end
+        focus = focus.GetParent and focus:GetParent()
+        hops = hops + 1
+    end
+    return nil
+end
+do
+    local watcher = CreateFrame("Frame")
+    -- pcall: an event a client does not have is an error to register.
+    if pcall(watcher.RegisterEvent, watcher, "GLOBAL_MOUSE_DOWN") then
+        -- WoW brings the clicked window forward itself, after this event: a
+        -- click in a docked tree would leave the tree over its window and
+        -- the arrow. So the order is set now, and again in this frame's
+        -- update, which comes after WoW's.
+        local clicked
+        local function settle(self)
+            self:SetScript("OnUpdate", nil)
+            local editframe = clicked
+            clicked = nil
+            if editframe and editframe.frame:IsShown() then SetActiveEditor(editframe) end
+        end
+        watcher:SetScript("OnEvent", function(self)
+            local editframe = editorUnderMouse()
+            if not editframe then return end
+            SetActiveEditor(editframe)
+            clicked = editframe
+            self:SetScript("OnUpdate", settle)
+        end)
+    end
 end
 
 local function ShouldUseModernEditorSkin()
@@ -2297,6 +2356,21 @@ end
 --- was tucked away while the page showed); a node picked in it turns the
 --- Editor back to that node's tab. With the tabs turned off Import is its
 --- own window, as it was before them.
+-- The height a page has in an editor's pane. GetScrollAreaHeight is the
+-- sequence page's measure of it (Editor_Tree.lua) and is not there until a
+-- sequence, variable or macro page has been drawn: straight after a reload
+-- onto the Import tab there was none, the page was told it had no room, and
+-- its paste box was as small as it goes and stayed so through every resize
+-- (Larry, 2026-12-01). So the pane is read here the same way.
+local function editorPageRoom(editframe)
+    if editframe.GetScrollAreaHeight then return editframe.GetScrollAreaHeight() end
+    local tree = editframe.treeContainer
+    local pane = tree and (tree.content or tree.frame)
+    local height = pane and pane.GetHeight and pane:GetHeight()
+    if height and height > 100 then return math.max(80, height - 20) end
+    return math.max(80, (editframe.Height or 760) - 105)
+end
+
 function GSE.GUI.OpenEditorPage(editframe, page)
     if not (editframe and (page == "import" or page == "help")) then return end
     if page == "import" and GSE.GUI.EditorTabsHidden() then return GSE.ShowImport() end
@@ -2311,6 +2385,12 @@ function GSE.GUI.OpenEditorPage(editframe, page)
     for key, button in pairs(editframe.tabButtons or {}) do button:SetTabChecked(key == lit) end
     container:ReleaseChildren()
     editframe.loaded = nil
+    -- The sequence page's boxes went with it, and a page is built of the same
+    -- reused ones: kept here, a resize sized the page's own boxes as the
+    -- sequence page's scroll area (the Import page's row of buttons was set
+    -- to the pane's height on every resize).
+    editframe.scroller, editframe.baseContainer = nil, nil
+    editframe.fitPage = nil
     -- Help is not where a reload comes back: the Editor does, where it was.
     SetSequenceEditorOpenPreference(true, page == "import" and page or nil)
     editframe:Show()
@@ -2322,7 +2402,7 @@ function GSE.GUI.OpenEditorPage(editframe, page)
             click = function() GSE.ShowKeyBindings(editframe) end })
     else
         editframe:SetTitle("GSE: " .. L["Import"])
-        GSE.GUI.DrawImportPage(container, editframe.GetScrollAreaHeight and editframe.GetScrollAreaHeight() or 0)
+        editframe.fitPage = GSE.GUI.DrawImportPage(container, editorPageRoom(editframe))
     end
     editframe.loaded = true
 end
@@ -2351,8 +2431,15 @@ local function editorTabList()
             click = function(editframe) GSE.ShowMacros(editframe) end },
         { key = "bindings", icon = Statics.Icons.Keybindings, text = L["Bindings"],
             click = function(editframe) GSE.ShowKeyBindings(editframe) end },
+        -- Options is WoW's window. Open already, behind the Editor, it is
+        -- brought forward (Larry, 2026-12-01): the click did nothing to see.
+        -- Opening, WoW layers it itself.
         { key = "options", icon = Statics.Icons.Options, text = L["Options"],
-            click = function() GSE.OpenOptionsPanel() end },
+            click = function()
+                local panel = _G.SettingsPanel
+                local wasOpen = panel and panel.IsShown and panel:IsShown()
+                if GSE.OpenOptionsPanel() and wasOpen and panel.Raise then panel:Raise() end
+            end },
     }
 end
 
@@ -2422,7 +2509,13 @@ local function createEditorTab(editframe, index, def, flat)
         self:PaintTab()
         GameTooltip:Hide()
     end)
-    tab:SetScript("OnClick", function() def.click(editframe) end)
+    tab:SetScript("OnClick", function()
+        -- A click on a tab brings the window forward and not the tree beside
+        -- it, a window of its own, which was left behind WoW's Options
+        -- (Larry, 2026-12-01): both come, as for a click on the window.
+        SetActiveEditor(editframe)
+        def.click(editframe)
+    end)
     return tab
 end
 
@@ -8011,6 +8104,14 @@ function GSE.CreateEditor()
         end
     end)
 
+    -- A page with a fit of its own (Import) sizes what it shows to the pane's
+    -- new height.
+    local function fitEditorPage()
+        if editframe.editorPage and editframe.fitPage then
+            editframe.fitPage(editorPageRoom(editframe))
+        end
+    end
+
     editframe:SetCallback("OnResizeStop", function()
         if editframe.treeContainer then
             editframe.treeContainer.skipTreeRefresh = nil
@@ -8018,6 +8119,7 @@ function GSE.CreateEditor()
         if editframe.resizeLayoutPending or editframe.resizeLayoutDirty then
             FinishResizeLayout()
         end
+        fitEditorPage()
         SaveSequenceEditorLocation()
     end)
 
@@ -8077,6 +8179,9 @@ function GSE.CreateEditor()
                 end
             end
             if editframe.DoFooterLayout then editframe:DoFooterLayout() end
+            -- As the window is sized, a drag included: a page follows it as
+            -- the sequence page does (Larry, 2026-12-01).
+            fitEditorPage()
         end
     )
 
@@ -8931,7 +9036,13 @@ local function RestoreSequenceEditorIfNeeded()
         mode = "sequences"
     end
     if mode == "import" and not GSE.GUI.EditorTabsHidden() then
-        GSE.GUI.OpenEditorPage(GSE.CreateEditor(), mode)
+        local editframe = GSE.CreateEditor()
+        GSE.GUI.OpenEditorPage(editframe, mode)
+        -- A new editor's tree is filled by the tab it opens on (ShowSequences
+        -- and the like). A page fills none: after a reload on the Import tab
+        -- the tree beside it was empty until another tab was clicked (Larry,
+        -- 2026-12-01).
+        if editframe.ManageTree then editframe.ManageTree() end
     elseif mode == "import" then
         -- No Import tab to come back on: the Editor, where it was.
         GSE.ShowSequences()
