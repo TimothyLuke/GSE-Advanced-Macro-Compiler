@@ -309,7 +309,7 @@ events:SetScript("OnEvent", function(_, event)
     end
     if event == "PLAYER_ENTERING_WORLD" then migrate() end
     if event == "PLAYER_REGEN_ENABLED" then
-        if type(GSE_C) == "table" and not (GSE_C.Updates and GSE_C.Updates.actionBarKeys) then migrate() end
+        if type(GSE_C) == "table" and not ns.KeybindsMigrated() then migrate() end
         if not pendingLayout then
             for b = 1, BAR_COUNT do applyVisibility(b) end
             return

@@ -14,7 +14,6 @@ local L = GSE.L
 -- that ran different sequences in different specs is one button, bound to
 -- each spec's sequence -- a Button Binding is per spec, as the keybind was.
 --
--- Once per character (GSE_C.Updates.actionBarKeys). The keybinds GSE kept are
 -- left where they are: with the bar on GSE does not bind them, and with it
 -- off again they work as before where WoW still allows them. A key keeps the
 -- button it was given on any character (GSEOptions.ActionBar.KeyButtons), so
@@ -63,14 +62,22 @@ local function buttonFor(key, taken, keyButtons)
     end
 end
 
+function ns.KeybindsMigrated()
+    local updates = type(GSE_C) == "table" and GSE_C.Updates
+    if type(updates) ~= "table" or not updates.actionBarKeys then return false end
+    return not GSE.BindsBySpecialisation() or updates.actionBarKeysBySpec == true
+end
+
 --- Move this character's keybinds onto the bar. Returns false while it has
---- to wait -- combat, or WoW not yet saying which spec each key is -- and true
---- once done or there is nothing to do.
 function ns.MigrateKeybinds()
     if type(GSE_C) ~= "table" then return true end
     GSE_C.Updates = GSE_C.Updates or {}
-    if GSE_C.Updates.actionBarKeys then return true end
+    if ns.KeybindsMigrated() then return true end
     if InCombatLockdown() then return false end
+    local bySpec = GSE.BindsBySpecialisation()
+    if bySpec and not (type(GSEOptions.Updates) == "table" and GSEOptions.Updates.profileSpecIndex) then
+        return false
+    end
     -- The keybinds are read from the shared profiles.
     if not GSE.MigrateToProfiles() then return false end
     for _, spec in ipairs(GSE.BindingSpecs()) do
@@ -114,6 +121,7 @@ function ns.MigrateKeybinds()
         SaveBindings(current or 2)
     end
     GSE_C.Updates.actionBarKeys = true
+    if bySpec then GSE_C.Updates.actionBarKeysBySpec = true end
 
     if moved > 0 then
         GSE.Print(string.format(L["Moved %d GSE keybinds onto the GSE Action Bar. Their keys are set in WoW's Key Bindings, under GSE."], moved))

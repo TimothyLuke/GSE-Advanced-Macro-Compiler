@@ -27,6 +27,7 @@ describe("GSE Action Bar keybind migration", function()
 
   before_each(function()
     GSE.GameMode = 12
+    _G.WOW_PROJECT_MAINLINE, _G.WOW_PROJECT_ID = 1, 1
     _G.UnitClass = function() return "Paladin", "PALADIN", 2 end
     _G.UnitGUID = nil
     _G.GetSpecialization = function() return 3 end
@@ -37,7 +38,7 @@ describe("GSE Action Bar keybind migration", function()
     }
     _G.GSEStore = nil
     GSE.LoadStore()
-    _G.GSEOptions = {}
+    _G.GSEOptions = { Updates = { profileSpecIndex = true } }
     GSE.NormalizeBindKey = function(key) return (key:gsub("Button4", "BUTTON4")) end
     printed = {}
     GSE.Print = function(text) printed[#printed + 1] = text end
@@ -62,13 +63,13 @@ describe("GSE Action Bar keybind migration", function()
   end
 
   it("binds each key to a button and gives the button the key's sequence", function()
-    GSEStore.profile = { [2] = { [70] = { KeyBindings = { ["F"] = "seqA", ["CTRL-1"] = "seqB" } } } }
+    GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["F"] = "seqA", ["CTRL-1"] = "seqB" } } } }
     loginAs()
     assert.is_true(ns.MigrateKeybinds())
     -- Keys in order: CTRL-1 then F.
     assert.are.equal("CLICK GSEButton1:LeftButton", bindings["CTRL-1"])
     assert.are.equal("CLICK GSEButton2:LeftButton", bindings["F"])
-    local overrides = GSEStore.profile[2][70].ActionBarBinds
+    local overrides = GSEStore.profile[2][3].ActionBarBinds
     assert.are.same({ Bind = "GSEButton1", Sequence = "seqB" }, overrides.GSEButton1)
     assert.are.same({ Bind = "GSEButton2", Sequence = "seqA" }, overrides.GSEButton2)
     assert.are.equal(1, saved, "saved into the set WoW is using")
@@ -77,18 +78,18 @@ describe("GSE Action Bar keybind migration", function()
 
   it("gives a key one button across specs, bound per spec to that spec's sequence", function()
     GSEStore.profile = { [2] = {
-      [65] = { KeyBindings = { ["F"] = "seqHoly" } },
-      [70] = { KeyBindings = { ["F"] = "seqRet" } },
+      [1] = { KeyBindings = { ["F"] = "seqHoly" } },
+      [3] = { KeyBindings = { ["F"] = "seqRet" } },
     } }
     loginAs()
     ns.MigrateKeybinds()
     assert.are.equal("CLICK GSEButton1:LeftButton", bindings["F"])
-    assert.are.equal("seqHoly", GSEStore.profile[2][65].ActionBarBinds.GSEButton1.Sequence)
-    assert.are.equal("seqRet", GSEStore.profile[2][70].ActionBarBinds.GSEButton1.Sequence)
+    assert.are.equal("seqHoly", GSEStore.profile[2][1].ActionBarBinds.GSEButton1.Sequence)
+    assert.are.equal("seqRet", GSEStore.profile[2][3].ActionBarBinds.GSEButton1.Sequence)
   end)
 
   it("puts a talent loadout's keys on the loadout's own Button Bindings", function()
-    GSEStore.profile = { [2] = { [70] = { KeyBindings = { ["F"] = "seqA" } } } }
+    GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["F"] = "seqA" } } } }
     loginAs({ ["3"] = { LoadOuts = { ["111"] = { ["G"] = "seqL", ["F"] = "seqF" } } } })
     ns.MigrateKeybinds()
     assert.are.equal("CLICK GSEButton1:LeftButton", bindings["F"])
@@ -96,11 +97,11 @@ describe("GSE Action Bar keybind migration", function()
     local loadout = GSE_C.ActionBarBinds.LoadOuts["3"]["111"]
     assert.are.equal("seqF", loadout.GSEButton1.Sequence)
     assert.are.equal("seqL", loadout.GSEButton2.Sequence)
-    assert.is_nil(GSEStore.profile[2][70].ActionBarBinds.GSEButton2, "a loadout key is not the spec's")
+    assert.is_nil(GSEStore.profile[2][3].ActionBarBinds.GSEButton2, "a loadout key is not the spec's")
   end)
 
   it("reuses the button a key already has, and the one another character gave it", function()
-    GSEStore.profile = { [2] = { [70] = { KeyBindings = { ["F"] = "seqA", ["G"] = "seqB" } } } }
+    GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["F"] = "seqA", ["G"] = "seqB" } } } }
     bindings["G"] = "CLICK GSEButton7:LeftButton"
     GSEOptions.ActionBar = { KeyButtons = { F = 4 } }
     loginAs()
@@ -111,18 +112,18 @@ describe("GSE Action Bar keybind migration", function()
   end)
 
   it("leaves a Button Binding set since alone, and the keybinds where they were", function()
-    GSEStore.profile = { [2] = { [70] = { KeyBindings = { ["F"] = "seqA" },
+    GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["F"] = "seqA" },
       ActionBarBinds = { GSEButton1 = { Bind = "GSEButton1", Sequence = "seqMine" } } } } }
     loginAs()
     ns.MigrateKeybinds()
-    assert.are.equal("seqMine", GSEStore.profile[2][70].ActionBarBinds.GSEButton1.Sequence)
-    assert.are.same({ ["F"] = "seqA" }, GSEStore.profile[2][70].KeyBindings, "kept for the bar turned off")
+    assert.are.equal("seqMine", GSEStore.profile[2][3].ActionBarBinds.GSEButton1.Sequence)
+    assert.are.same({ ["F"] = "seqA" }, GSEStore.profile[2][3].KeyBindings, "kept for the bar turned off")
   end)
 
   it("says which keys found no free button", function()
     local binds = {}
     for i = 1, 26 do binds[string.format("K%02d", i)] = "seq" .. i end
-    GSEStore.profile = { [2] = { [70] = { KeyBindings = binds } } }
+    GSEStore.profile = { [2] = { [3] = { KeyBindings = binds } } }
     loginAs()
     ns.MigrateKeybinds()
     assert.are.equal("CLICK GSEButton24:LeftButton", bindings["K24"])
@@ -131,7 +132,7 @@ describe("GSE Action Bar keybind migration", function()
   end)
 
   it("waits out combat, and runs once", function()
-    GSEStore.profile = { [2] = { [70] = { KeyBindings = { ["F"] = "seqA" } } } }
+    GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["F"] = "seqA" } } } }
     loginAs()
     inCombat = true
     assert.is_false(ns.MigrateKeybinds())
@@ -143,8 +144,65 @@ describe("GSE Action Bar keybind migration", function()
     assert.is_nil(bindings["F"], "never again")
   end)
 
+  -- #2287: Retail read as a dual-spec client looked for every specialisation's
+  -- keys under one "Primary", found none, and was flagged done.
+  describe("Retail's second pass, once (#2287)", function()
+    local function alreadyMoved()
+      _G.GSE_C = { Updates = { profiles = true, actionBarKeys = true }, KeyBindings = {}, ActionBarBinds = {} }
+    end
+
+    it("adds the keys the first pass missed and leaves what is there", function()
+      GSEOptions.ActionBar = { KeyButtons = { F9 = 2 } }
+      bindings["F9"] = "CLICK GSEButton2:LeftButton"
+      GSEStore.profile = { [2] = { [2] = { KeyBindings = { F9 = "seqProt", F11 = "seqWoG" },
+        ActionBarBinds = { GSEButton2 = { Bind = "GSEButton2", Sequence = "seqMine" } } } } }
+      alreadyMoved()
+      assert.is_false(ns.KeybindsMigrated())
+      assert.is_true(ns.MigrateKeybinds())
+      local overrides = GSEStore.profile[2][2].ActionBarBinds
+      assert.are.equal("seqMine", overrides.GSEButton2.Sequence, "set since: it stays")
+      assert.are.equal("CLICK GSEButton1:LeftButton", bindings["F11"])
+      assert.are.equal("seqWoG", overrides.GSEButton1.Sequence)
+      assert.is_true(GSE_C.Updates.actionBarKeysBySpec)
+      assert.is_true(ns.KeybindsMigrated())
+      overrides.GSEButton1 = nil
+      assert.is_true(ns.MigrateKeybinds())
+      assert.is_nil(overrides.GSEButton1, "never a third time")
+    end)
+
+    it("waits until the profiles are on their specialisation's index", function()
+      GSEOptions.Updates.profileSpecIndex = nil
+      GSEStore.profile = { [2] = { [70] = { KeyBindings = { F = "seqRet" } } } }
+      alreadyMoved()
+      assert.is_false(ns.MigrateKeybinds())
+      assert.is_nil(GSE_C.Updates.actionBarKeysBySpec)
+      GSEStore.profile[2][3], GSEStore.profile[2][70] = GSEStore.profile[2][70], nil
+      GSEOptions.Updates.profileSpecIndex = true
+      assert.is_true(ns.MigrateKeybinds())
+      assert.are.equal("seqRet", GSEStore.profile[2][3].ActionBarBinds.GSEButton1.Sequence)
+    end)
+
+    it("a character's first pass on Retail is its only one", function()
+      GSEStore.profile = { [2] = { [3] = { KeyBindings = { F = "seqA" } } } }
+      loginAs()
+      ns.MigrateKeybinds()
+      assert.is_true(GSE_C.Updates.actionBarKeys)
+      assert.is_true(GSE_C.Updates.actionBarKeysBySpec)
+    end)
+
+    it("no other client has one", function()
+      _G.WOW_PROJECT_ID = 2
+      GSEStore.profile = { [2] = { [1] = { KeyBindings = { F = "seqA" } } } }
+      alreadyMoved()
+      assert.is_true(ns.KeybindsMigrated())
+      assert.is_true(ns.MigrateKeybinds())
+      assert.is_nil(bindings["F"])
+      assert.is_nil(GSE_C.Updates.actionBarKeysBySpec)
+    end)
+  end)
+
   it("normalises a stored mouse button to its binding name", function()
-    GSEStore.profile = { [2] = { [70] = { KeyBindings = { ["Button4"] = "seqA" } } } }
+    GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["Button4"] = "seqA" } } } }
     loginAs()
     ns.MigrateKeybinds()
     assert.are.equal("CLICK GSEButton1:LeftButton", bindings["BUTTON4"])

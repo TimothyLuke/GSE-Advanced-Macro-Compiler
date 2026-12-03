@@ -5,17 +5,12 @@ local _, GSE = ...
 -- What a class's spec is set up with, shared by every character of that class
 -- on any realm or faction:
 --
---   GSEStore.profile[classID][specID] = {
+--   GSEStore.profile[classID][spec] = {
 --       KeyBindings    = { [physicalKey] = sequenceId },
 --       ActionBarBinds = { [buttonKey]   = { Bind, State, Sequence } },
 --       Settings       = { [name] = value },          -- see SETTINGS
 --   }
 --
--- specID, not the spec index a character's binds were kept by: it is the same
--- on every character of the class. Where binds are split by spec group rather
--- than specialisation (a dual-spec client), it is the group: 1 is Primary's
--- profile and 2 Secondary's (SpecIDForKey) -- profile[9][1] and profile[9][2]
--- for a Warlock.
 --
 -- What stays on the character (GSE_C): anything keyed by a talent loadout --
 -- its config id belongs to that character -- and, per spec, whether it has
@@ -33,35 +28,47 @@ local SETTINGS = {
 }
 GSE.ProfileSettingNames = SETTINGS
 
--- What a character's binds are split by -- its "specs". Decided by what the
--- client can do, not its version:
---   * A client with dual spec: the active spec group, Primary or Secondary.
---     TBC Anniversary, Wrath through WoD, Era, MoP Classic and Forever. They
---     are what the player switches between, and the player knows what each
---     one is. Primary from the start, Secondary once the character has it:
---     the key must not change when dual spec is learned, or Primary's binds
---     would be left behind under a specialisation.
---   * Otherwise several specialisations per class (Retail): the
---     specialisation, by index.
---   * Otherwise one, "1".
+-- What a character's binds are split by -- its "specs". Decided by which
+-- client this is, never by which functions it carries: Retail and WoW Forever
+-- share one API, so a function being there says nothing about what the client
+-- does with it (#2287: Retail was read as a dual-spec client, and every
+-- specialisation's binds were kept as one Primary).
+--   * Retail: the specialisation, by index.
+--   * Every Classic and Forever, with dual spec: the active spec group,
+--     Primary or Secondary. They are what the player switches between, and
+--     the player knows what each one is. Primary from the start, Secondary
+--     once the character has it: the key must not change when dual spec is
+--     learned, or Primary's binds would be left behind.
+--   * A Classic without dual spec: one, "1".
 -- A talent loadout's binds sit on top of its spec's (Retail's loadouts).
---
--- Dual spec is the client being able to switch spec groups:
--- C_SpecializationInfo.SetActiveSpecGroup, or the SetActiveTalentGroup global
--- older clients had (Blizzard's deprecation shims alias one to the other).
--- Retail has GetActiveSpecGroup and GetNumSpecGroups still, but no setter.
 local function specInfoApi()
     return C_SpecializationInfo and C_SpecializationInfo.GetSpecializationInfo or GetSpecializationInfo
 end
 
+-- Retail: the mainline client, and not WoW Forever whatever product it ships
+-- on. The one place this is decided.
+local function isRetail()
+    return not GSE.IsForever and WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+end
+
+--- Whether binds are kept by specialisation (Retail) and not by spec group.
+function GSE.BindsBySpecialisation()
+    return isRetail()
+end
+
+-- Off Retail only: dual spec is the client being able to switch spec groups,
+-- C_SpecializationInfo.SetActiveSpecGroup or the SetActiveTalentGroup global
+-- older clients had. TBC Anniversary, Wrath through WoD, Era, MoP Classic and
+-- Forever. Retail carries the same functions and is never asked.
 local function hasSpecGroups()
+    if isRetail() then return false end
     return (C_SpecializationInfo and C_SpecializationInfo.SetActiveSpecGroup or SetActiveTalentGroup) ~= nil
 end
 
---- Whether this client has talent loadouts -- Retail. A dual-spec client has
---- none, whatever C_ClassTalents it carries (Forever's lists some).
+--- Whether this client has talent loadouts -- Retail alone. No other client
+--- has them, whatever C_ClassTalents it carries (Forever's lists some).
 function GSE.HasTalentLoadouts()
-    return not hasSpecGroups() and C_ClassTalents ~= nil and C_ClassTalents.GetLastSelectedSavedConfigID ~= nil
+    return isRetail() and C_ClassTalents ~= nil and C_ClassTalents.GetLastSelectedSavedConfigID ~= nil
 end
 
 -- Ask each of these in turn; the first the client answers is the answer.
@@ -102,13 +109,15 @@ local function specialisationCount()
     return tonumber(GetNumSpecializations and GetNumSpecializations()) or 0
 end
 
+-- The most specialisations a class has (a Druid's four): a profile kept by a
+-- number above it was kept by the specialisation's id.
+local MAX_SPECIALISATIONS = 4
+
 --- The current spec's key in a character's binds (see above). The one
 --- definition Events' GetSpec defers to.
 function GSE.CurrentSpecKey()
+    if isRetail() then return tostring(specialisationIndex() or 1) end
     if hasSpecGroups() then return tostring(activeSpecGroup()) end
-    if specialisationCount() > 1 then
-        return tostring(specialisationIndex() or 1)
-    end
     return "1"
 end
 
@@ -130,7 +139,7 @@ function GSE.BindingSpecs()
         end
         return specs
     end
-    if specialisationCount() > 1 and info then
+    if isRetail() and specialisationCount() > 1 and info then
         for i = 1, specialisationCount() do
             local _, name, _, icon = info(i)
             specs[#specs + 1] = { key = tostring(i), label = name, icon = icon }
@@ -142,19 +151,11 @@ function GSE.BindingSpecs()
     return specs
 end
 
---- The specID a spec key names for the current character, or nil when WoW has
---- not said yet (early in a login). A shared profile is kept by it.
----
---- By spec group it is the group's number: 1 for Primary, 2 for Secondary.
---- No API is asked, so it is known from the first moment of a login (#2166).
+--- What a shared profile is kept by for a spec key: the key's own number --
+--- Retail's specialisation index, 1 to 4, and everywhere else the spec group,
+--- 1 for Primary and 2 for Secondary. No API is asked, so it is known from
+--- the first moment of a login (#2166).
 function GSE.SpecIDForKey(specKey)
-    local info = specInfoApi()
-    if not hasSpecGroups() and specialisationCount() > 1 then
-        local index = tonumber(specKey)
-        local specID = index and info and info(index)
-        if type(specID) == "number" and specID > 0 then return specID end
-        return nil
-    end
     return math.max(1, math.floor(tonumber(specKey) or 1))
 end
 
@@ -1154,8 +1155,7 @@ end
 --- Not to be run twice: after it a Paladin's [2] is its Secondary, not its
 --- Primary. Returns whether it ran.
 function GSE.MoveProfilesToSpecGroups()
-    -- As SpecIDForKey decides it.
-    if not hasSpecGroups() and specialisationCount() > 1 then return false end
+    if isRetail() then return false end
     for classID, byClass in pairs(profiles()) do
         if type(classID) == "number" and type(byClass) == "table" then
             moveClassToSpecGroups(classID, byClass)
@@ -1164,11 +1164,61 @@ function GSE.MoveProfilesToSpecGroups()
     return true
 end
 
+-- A class's specialisation ids by index, as the client lists them:
+-- { [specID] = index }. Empty while it cannot say.
+local function specIndexes(classID)
+    local C = C_SpecializationInfo or {}
+    local forClass = specApis(GetSpecializationInfoForClassID, C.GetSpecializationInfoForClassID)
+    local indexes = {}
+    for index = 1, MAX_SPECIALISATIONS do
+        local specID = firstAnswer(forClass, classID, index)
+        if type(specID) == "table" then specID = specID.specID or specID.id end
+        if type(specID) == "number" and specID > 0 then indexes[specID] = index end
+    end
+    return indexes
+end
+
+--- Retail, once for the account (GSEOptions.Updates.profileSpecIndex, from
+--- PerformOneOffEvents): every class's profiles onto their specialisation's
+--- index, 1 to 4 (#2287). They were kept by the specialisation's id -- a
+--- Paladin's Protection at [2][66], now [2][2].
+---
+--- A profile already at the index is older or was written while Retail was
+--- read as a dual-spec client: the one kept by the id stays as it is and the
+--- other fills in what it lacks.
+---
+--- Returns false while the client cannot list a class's specialisations, to
+--- be tried at the next login; a number that is none of the class's is left.
+function GSE.MoveProfilesToSpecIndex()
+    if not isRetail() then return true end
+    local done = true
+    for classID, byClass in pairs(profiles()) do
+        if type(classID) == "number" and type(byClass) == "table" then
+            local byID = {}
+            for key in pairs(byClass) do
+                if type(key) == "number" and key > MAX_SPECIALISATIONS then byID[#byID + 1] = key end
+            end
+            if #byID > 0 then
+                local indexes = specIndexes(classID)
+                if next(indexes) == nil then done = false end
+                for _, specID in ipairs(byID) do
+                    local index = indexes[specID]
+                    if index then
+                        byClass[index] = mergeProfiles(byClass[specID], byClass[index])
+                        byClass[specID] = nil
+                    end
+                end
+            end
+        end
+    end
+    return done
+end
+
 --- Move this character's spec-level binds and overrides into the shared
 --- profiles, once. For each spec: the first character seeds the profile; one
 --- whose binds match it just uses it; one whose binds differ keeps them and is
---- opted out -- nothing is lost. Waits (returns false) until WoW can say which
---- spec each key is, and again for any spec it cannot place yet.
+--- opted out -- nothing is lost. Waits (returns false) until the character's
+--- class is known.
 function GSE.MigrateToProfiles()
     if type(GSE_C) ~= "table" then return true end
     GSE_C.Updates = GSE_C.Updates or {}

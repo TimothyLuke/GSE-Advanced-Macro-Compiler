@@ -24,6 +24,9 @@ function GSE.PerformOneOffEvents()
         GSE.MoveProfilesToSpecGroups()
         GSEOptions.Updates["profileSpecGroups"] = true
     end
+    if GSE.isEmpty(GSEOptions.Updates["profileSpecIndex"]) and GSE.MoveProfilesToSpecIndex() then
+        GSEOptions.Updates["profileSpecIndex"] = true
+    end
 
     if GSE.isEmpty(GSEOptions.msClickRate) then
         GSEOptions.msClickRate = 250
