@@ -130,23 +130,26 @@ describe("the editor's Bindings area", function()
     assert.is_nil(click:find("showKeybindChooser", 1, true), "the chooser between two areas")
   end)
 
-  -- Larry, 2026-11-24: "make these Buttons again - they need to be small
-  -- enough where when the window is at its smallest it doesnt wrap the line".
-  it("shows a button's keys as two buttons that open WoW's Key Bindings, and keeps the row one line", function()
-    local cell = body(keybind, "        local function keyCell(width)", "\n        end\n")
-    assert.truthy(cell:find('local cell = UI:Create("Button")', 1, true))
+  -- Timothy, 2026-12-03: "the main key and backup key - these should be
+  -- labels not buttons", and "remove the click through completely - these
+  -- must be edited in WoW's settings not here".
+  it("shows a button's keys as two labels that do nothing, and keeps the row one line", function()
+    local cell = body(keybind, "        local function keyCell(width)", "\n            return cell\n        end\n")
+    assert.truthy(cell:find('local cell = UI:Create("Label")', 1, true))
     assert.is_nil(cell:find("InteractiveLabel", 1, true))
-    local combat = assert(cell:find("if InCombatLockdown() then", 1, true), "opening WoW's Options is protected in combat")
-    local open = assert(cell:find("GSE.GUIOpenButtonKeyBindings(model.bind)", 1, true))
-    assert.is_true(combat < open)
+    assert.is_nil(cell:find('"Button"', 1, true))
+    assert.is_nil(cell:find("OnClick", 1, true), "no click through")
+    assert.is_nil(cell:find("OnEnter", 1, true), "no tooltip: there is nothing to do here")
+    assert.is_nil(cell:find("GUIOpenButtonKeyBindings", 1, true))
     assert.is_nil(cell:find("SetBinding", 1, true), "GSE sets no bar's key itself")
-    assert.truthy(keybind:find("            key:SetDisabled(GSE.isEmpty(model.bind))\n            keys:SetDisabled(GSE.isEmpty(model.bind))\n", 1, true),
+    assert.truthy(cell:find("cell.label:SetWordWrap(false)", 1, true), "a label would wrap a long key onto a second line")
+    assert.truthy(keybind:find("            key:SetColor(shade, shade, shade)\n            keys:SetColor(shade, shade, shade)\n", 1, true),
       "greyed until the row has a button")
     -- One line at any width: the row does not wrap, and its columns give
     -- width back, the key buttons down to 30.
     assert.truthy(keybind:find('{{"state"}, 120}, {{"sequence"}, 150}, {{"key", "keys"}, 50}, {{"button"}, 130}, {{"key", "keys"}, 30},', 1, true))
     assert.truthy(keybind:find("                if cells[name] then cells[name].width = width end\n", 1, true), "the buttons follow their columns")
-    assert.truthy(keybind:find("            if text then text = fitText(cell.text, text, width - 12) end\n", 1, true), "their text is cut to fit")
+    assert.truthy(keybind:find("            if text then text = fitText(cell.label, text, width - 4) end\n", 1, true), "their text is cut to fit")
     local notes = readSource("GSE/Localization/ModL_enUS.lua")
     assert.truthy(notes:find('\nL["Open WoW\'s Key Bindings at this button, to set its key."] = true\n', 1, true))
     assert.is_nil(notes:find("Change this in WoW's Options -> Keybindings.", 1, true), "the old read-only tip")
@@ -176,16 +179,12 @@ describe("the editor's Bindings area", function()
     assert.truthy(keybind:find("    for _, key in ipairs(keys) do shown[#shown + 1] = shortKeyText(key) end\n", 1, true))
   end)
 
-  -- Larry, 2026-11-24: the keys' tooltip is "Click to Open and Set in /
-  -- Blizzards Keybind / Menu" and nothing else, every line centred.
-  it("says in the tooltip what a click does, in three centred lines, and nothing else", function()
-    local cell = body(keybind, "        local function keyCell(width)", "\n        end\n")
-    assert.truthy(cell:find(
-      'GSE.CreateToolTip("", L["Click to Open and Set in\\nBlizzard\'s Keybind\\nMenu"], editframe)', 1, true))
-    assert.is_nil(cell:find('L["Main Key"]', 1, true), "no heading: the keys are on the buttons")
-    assert.truthy(readSource("GSE/Localization/ModL_enUS.lua"):find(
-      '\nL["Click to Open and Set in\\nBlizzard\'s Keybind\\nMenu"] = true\n', 1, true))
-    -- One column, centred, and no heading row for an empty title: GSE's own tooltip.
+  -- The keys' "Click to Open and Set in Blizzard's Keybind Menu" tooltip went
+  -- with their click (Timothy, 2026-12-03).  GSE's own tooltip stays as it
+  -- was: one column, centred, and no heading row for an empty title.
+  it("has no tooltip on the keys, and keeps GSE's own tooltip centred", function()
+    assert.is_nil(keybind:find("Click to Open and Set in", 1, true))
+    assert.is_nil(readSource("GSE/Localization/ModL_enUS.lua"):find("Click to Open and Set in", 1, true))
     local tips = readSource("GSE_GUI/GUIFunctions.lua")
     assert.truthy(tips:find('local tooltip = LibQTip:AcquireTooltip("GSE", 1, "CENTER")', 1, true))
     assert.truthy(tips:find("  if not GSE.isEmpty(title) then\n    tooltip:AddHeadingRow(", 1, true))

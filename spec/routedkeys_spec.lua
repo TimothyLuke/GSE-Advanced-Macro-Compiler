@@ -21,14 +21,14 @@ describe("keys routed through a bar addon's button", function()
   local function world()
     local s = assert(events:find('local GSE_EABBindOwner = CreateFrame("Frame", "GSE_EABBindOwner", UIParent)', 1, true))
     local e = assert(events:find("-- pinnedStates:", s, true))
-    local code = events:sub(s, e - 1) .. "\nreturn routeButtonKeys, GSE_EABBindOwner"
+    local code = events:sub(s, e - 1) .. "\nreturn routeButtonKeys, GSE_EABBindOwner, blizzardBarCommand"
     local w = { keys = {}, routes = {}, sets = 0, clears = 0, combat = false, timers = {}, buttons = {} }
     local owner
     local function fire()
       if owner and owner.events.UPDATE_BINDINGS and owner.onEvent then owner.onEvent(owner, "UPDATE_BINDINGS") end
     end
     local env = {
-      ipairs = ipairs, pairs = pairs, next = next,
+      ipairs = ipairs, pairs = pairs, next = next, type = type, string = string,
       _G = w.buttons,
       UIParent = {},
       CreateFrame = function()
@@ -64,7 +64,7 @@ describe("keys routed through a bar addon's button", function()
     else
       chunk = assert(load(code, "routes", "t", env))
     end
-    w.route, w.owner = chunk()
+    w.route, w.owner, w.command = chunk()
     -- WoW's Key Bindings changing a key: the binding, then the event.
     function w.bind(cmd, ...)
       w.keys[cmd] = { ... }
@@ -156,6 +156,46 @@ describe("keys routed through a bar addon's button", function()
     w.bind("CLICK DominosActionButton1Hotkey:HOTKEY", "E")
     w.frames()
     assert.are.same({ E = "DominosActionButton1" }, w.routes)
+  end)
+
+  -- #2288: a druid's Cat and Bear rows on ActionButton2 ran by mouse and not
+  -- by key. Blizzard's bars bind by command, which never runs the click
+  -- snippet that picks the row.
+  it("knows the command each of Blizzard's bars binds a button by", function()
+    local w = world()
+    assert.are.equal("ACTIONBUTTON2", w.command("ActionButton2"))
+    assert.are.equal("ACTIONBUTTON12", w.command("ActionButton12"))
+    assert.are.equal("MULTIACTIONBAR1BUTTON3", w.command("MultiBarBottomLeftButton3"))
+    assert.are.equal("MULTIACTIONBAR4BUTTON1", w.command("MultiBarLeftButton1"))
+    assert.is_nil(w.command("BT4Button2"))
+    assert.is_nil(w.command("GSEActionBar"))
+  end)
+
+  it("routes a Blizzard button's keys by its command, and follows them", function()
+    local w = world()
+    w.buttons.ActionButton2 = { GetAttribute = function() return nil end }
+    w.keys.ACTIONBUTTON2 = { "2" }
+    assert.is_true(w.route("ActionButton2", w.command("ActionButton2")))
+    w.frames()
+    assert.are.same({ ["2"] = "ActionButton2" }, w.routes)
+    w.bind("ACTIONBUTTON2", "F", "SHIFT-2")
+    w.frames()
+    assert.are.same({ F = "ActionButton2", ["SHIFT-2"] = "ActionButton2" }, w.routes)
+    w.bind("ACTIONBUTTON2")
+    w.frames()
+    assert.are.same({}, w.routes)
+  end)
+
+  it("routes them only for a button with a stance, form or stealth row", function()
+    assert.truthy(events:find(
+      "            armRow(_G[Button], Button, Sequence, savedBind.State)\n"
+      .. "            -- A row for one stance, form or stealth page: the button's keys\n"
+      .. "            -- through its click, which picks the row (#2288).\n"
+      .. "            local command = savedBind.State ~= nil and blizzardBarCommand(Button)\n"
+      .. "            if command then routeButtonKeys(Button, command) end\n", 1, true),
+      "a Default row alone leaves the key on its command")
+    -- The click it now runs picks the page's row, renamed for it.
+    assert.truthy(events:find('        if clicks and pinned then return "gse" .. pinned end\n', 1, true))
   end)
 
   it("a button with no binding command is not routed", function()

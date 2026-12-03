@@ -1730,21 +1730,48 @@ local GSE_EABBindOwner = CreateFrame("Frame", "GSE_EABBindOwner", UIParent)
 
 -- The buttons whose keys are routed this way (name -> where the button keeps
 -- its binding command: true for the commandName attribute, Dominos'; false
--- for the commandName field, EllesmereUI's and DaylightUI's), and the keys
--- now routed (key -> button name).
+-- for the commandName field, EllesmereUI's and DaylightUI's; the command
+-- itself for Blizzard's own bars), and the keys now routed (key -> button
+-- name).
 local routedButtons, routedKeys = {}, {}
+
+-- Blizzard's own bars bind by command, by bar and button: ACTIONBUTTON2 is
+-- not a click on ActionButton2. WoW runs the command's secure click directly
+-- (ActionButtonDown/Up), never the button's click snippet, and that snippet
+-- is where a button with a row per stance, form or stealth picks its row
+-- (BAR_SWAP_ONCLICK). By key such a button ran whichever row was put on last,
+-- or nothing, and nothing could change that in combat (#2288: a druid's Cat
+-- and Bear rows on one button; a warrior's stances and a rogue's stealth bar
+-- the same). So its keys go through the button, as a LibActionButton bar's
+-- already do: the click picks the row, in combat too.
+local BLIZZARD_BAR_COMMANDS = {
+    ActionButton = "ACTIONBUTTON",
+    MultiBarBottomLeftButton = "MULTIACTIONBAR1BUTTON", MultiBarBottomRightButton = "MULTIACTIONBAR2BUTTON",
+    MultiBarRightButton = "MULTIACTIONBAR3BUTTON", MultiBarLeftButton = "MULTIACTIONBAR4BUTTON",
+    MultiBar5Button = "MULTIACTIONBAR5BUTTON", MultiBar6Button = "MULTIACTIONBAR6BUTTON",
+    MultiBar7Button = "MULTIACTIONBAR7BUTTON",
+}
+local function blizzardBarCommand(Button)
+    local prefix, num = string.match(Button, "^(.-)(%d+)$")
+    local command = prefix and BLIZZARD_BAR_COMMANDS[prefix]
+    return command and (command .. num) or nil
+end
 
 local function routedCommand(Button)
     local button = _G[Button]
     if not button then return nil end
-    if routedButtons[Button] then return button:GetAttribute("commandName") end
+    local from = routedButtons[Button]
+    if type(from) == "string" then return from end
+    if from then return button:GetAttribute("commandName") end
     return button.commandName
 end
 
 -- Route Button's keys, as they are bound now, through the button frame.
--- Returns false for a button with no binding command.
-local function routeButtonKeys(Button, fromAttribute)
-    routedButtons[Button] = fromAttribute and true or false
+-- from: true for a command kept in the commandName attribute, a string for
+-- the command itself, else the commandName field. Returns false for a button
+-- with no binding command.
+local function routeButtonKeys(Button, from)
+    routedButtons[Button] = type(from) == "string" and from or (from and true or false)
     local cmd = routedCommand(Button)
     if not cmd then return false end
     local k1, k2 = GetBindingKey(cmd)
@@ -2090,6 +2117,10 @@ local function overrideActionButton(savedBind, force, pinnedStates)
             -- environment so GSE seeds no taint on the Blizzard button -- this is
             -- the taint that Bartender4 State Config surfaced in issue #1931.
             armRow(_G[Button], Button, Sequence, savedBind.State)
+            -- A row for one stance, form or stealth page: the button's keys
+            -- through its click, which picks the row (#2288).
+            local command = savedBind.State ~= nil and blizzardBarCommand(Button)
+            if command then routeButtonKeys(Button, command) end
         end
         hookButtonIconUpdates(Button)
         addGSEWatermark(Button)

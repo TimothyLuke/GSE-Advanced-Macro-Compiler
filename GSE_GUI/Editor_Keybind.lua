@@ -1554,12 +1554,12 @@ showOverridePanel = function(editframe, specialization, loadout, rightContainer)
         end
 
         -- The button's key and its backup key: its first binding in WoW's Key
-        -- Bindings, then the rest, as that panel lists them.  Buttons (Larry,
-        -- 2026-11-24: "make these Buttons again"), shown and never set here:
-        -- a click opens WoW's own Key Bindings at this button's section, as
-        -- the bar buttons' right-click Keybind row does, and the row follows
-        -- (UPDATE_BINDINGS).  They narrow with their columns
-        -- (fitOverrideColumns), so the row stays one line at the narrowest.
+        -- Bindings, then the rest, as that panel lists them.  Labels, shown
+        -- and never set here (Timothy, 2026-12-03: "these must be edited in
+        -- WoW's settings not here"): no click and no tooltip.  The row
+        -- follows a key set in WoW's Key Bindings (UPDATE_BINDINGS).  They
+        -- narrow with their columns (fitOverrideColumns), so the row stays
+        -- one line at the narrowest.
         -- WoW's keys for the button: the first, then every further one.
         local function keyTexts()
             local all = buttonKeysText(model.bind, "\001")
@@ -1569,25 +1569,17 @@ showOverridePanel = function(editframe, specialization, loadout, rightContainer)
             return first, (string.gsub(rest, "\001", ", "))
         end
         local function keyCell(width)
-            local cell = UI:Create("Button")
+            local cell = UI:Create("Label")
             cell:SetWidth(width)
-            cell:SetHeight(KB_ROW_HEIGHT)
-            -- What a click does, and no more: three short lines, centred
-            -- (Larry, 2026-11-24).  The keys are on the buttons already.
-            cell:SetCallback("OnEnter", function()
-                GSE.CreateToolTip("", L["Click to Open and Set in\nBlizzard's Keybind\nMenu"], editframe)
-            end)
-            cell:SetCallback("OnLeave", function() GSE.ClearTooltip(editframe) end)
-            cell:SetCallback("OnClick", function()
-                GSE.ClearTooltip(editframe)
-                if GSE.isEmpty(model.bind) then return end
-                -- Opening WoW's Options is protected in combat.
-                if InCombatLockdown() then
-                    GSE.Print(L["Button Bindings"] .. ": " .. (ERR_NOT_IN_COMBAT or "not in combat"))
-                    return
-                end
-                GSE.GUIOpenButtonKeyBindings(model.bind)
-            end)
+            cell:SetJustifyH("CENTER")
+            cell:SetJustifyV("MIDDLE")
+            -- One line: a label wraps what its width cannot hold, and a
+            -- second line would break the row.  Pooled: wrapping goes back
+            -- on when the label is released.
+            if cell.label and cell.label.SetWordWrap then
+                cell.label:SetWordWrap(false)
+                cell:SetCallback("OnRelease", function(widget) widget.label:SetWordWrap(true) end)
+            end
             return cell
         end
         local key, keys = keyCell(cols.key), keyCell(cols.keys)
@@ -1599,18 +1591,18 @@ showOverridePanel = function(editframe, specialization, loadout, rightContainer)
                 -- through the |A..|a markup prints it as text.
                 cell:SetText(sizeGlyphs(text, 22))
             else
-                if text then text = fitText(cell.text, text, width - 12) end
+                if text then text = fitText(cell.label, text, width - 4) end
                 cell:SetText(text or "-")
             end
-            cell:SetHeight(KB_ROW_HEIGHT)
         end
         local function refreshKeys()
             local first, second = keyTexts()
             fillKeyCell(key, cols.key, first)
             fillKeyCell(keys, cols.keys, second)
-            -- No button yet, nothing to bind: greyed until one is picked.
-            key:SetDisabled(GSE.isEmpty(model.bind))
-            keys:SetDisabled(GSE.isEmpty(model.bind))
+            -- No button yet, no key to show: greyed until one is picked.
+            local shade = GSE.isEmpty(model.bind) and 0.5 or 1
+            key:SetColor(shade, shade, shade)
+            keys:SetColor(shade, shade, shade)
             if refreshButtonText then refreshButtonText() end
         end
         -- A key set in WoW's Key Bindings while the pane is open shows at once.
