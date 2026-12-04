@@ -565,6 +565,42 @@ local function columnDropdownWidth(columnWidth, labelWidth)
     return math.max(MIN_COLUMN_DROPDOWN_WIDTH, columnWidth - METADATA_VERSION_ROW_INDENT - labelWidth - 8)
 end
 
+-- A PvE / PvP column's rows keep the label width the page was drawn with
+-- while their dropdowns have their full width.  A narrower column takes the
+-- width off the labels first, down to the widest of the columns' own labels,
+-- and only then off the dropdowns, down to MIN_COLUMN_DROPDOWN_WIDTH.  Worked
+-- out from the column's width each time the row is split, not once as the
+-- page is drawn: a page drawn wide kept its wide labels and dropdowns as the
+-- narrowest a column could be, and the labels were as wide as "Specialization
+-- /Class ID", which is on no column's row; so the window at its smallest
+-- wrapped PvP under PvE (Larry, 2026-12-04).
+local VERSION_DROPDOWN_FULL_WIDTH = MAX_FIELD_WIDTH + DROPDOWN_VISUAL_WIDTH_OFFSET
+-- Widest of the two columns' own labels, in the Label widget's font.
+local function versionLabelMinWidth()
+    local texts = {}
+    for _, cfg in ipairs(pveVersionConfigs) do texts[#texts + 1] = cfg.label end
+    for _, cfg in ipairs(pvpVersionConfigs) do texts[#texts + 1] = cfg.label end
+    return widestText(GameFontNormal, texts) + 6
+end
+-- The narrowest a column can be: the row indent, that label, the row's 8 gap
+-- and the narrowest dropdown.
+local function versionColumnMinWidth(minLabelWidth)
+    return METADATA_VERSION_ROW_INDENT + minLabelWidth + 8 + MIN_COLUMN_DROPDOWN_WIDTH
+end
+-- The width of the rows' labels in a column this wide.
+local function versionLabelWidth(columnWidth, fullLabelWidth, minLabelWidth)
+    local room = columnWidth - METADATA_VERSION_ROW_INDENT - 8 - VERSION_DROPDOWN_FULL_WIDTH
+    return math.max(minLabelWidth, math.min(fullLabelWidth, room))
+end
+-- Set on the rows of both columns (inlineFieldRow: the label is the row's
+-- first child, and the row is laid out again as its width is set).
+local function fitVersionLabels(rows, width)
+    for _, row in ipairs(rows) do
+        local label = row.children and row.children[1]
+        if label and label.SetWidth then label:SetWidth(width) end
+    end
+end
+
 local function addDependencyWindow(editframe, container, deps, hasDeps, usedBy)
     -- Build dynamic heading: strip "Requires " prefix from labels since we add it once ourselves
     local hasMacros = deps and deps.Macros    and #deps.Macros    > 0
@@ -622,9 +658,26 @@ end
 -- each tab row and taken back off when the row is released, so it never rides
 -- along on a recycled widget.
 local DRAG_ICON_SIZE = 28
--- "DRAG ME!" badge under the big icon: text padding.
+-- "Drag / Me" badge right of the big icon: text padding, and the gap
+-- between the icon and it.
 local DRAG_BADGE_PAD_X = 7
 local DRAG_BADGE_PAD_Y = 4
+local DRAG_BADGE_GAP = 2
+-- Its text is the size of a button's (Larry, 2026-12-04: "increase Text Size
+-- to size of a button text"): GameFontNormal, the NormalFont of Blizzard's
+-- UIPanelButtonTemplate on every client.
+local DRAG_BADGE_FONT = GameFontNormal
+-- The badge's text is two lines (Larry, 2026-12-04: "move the Drag me to the
+-- right side of the icon stacked"): the width of the wider, and the room the
+-- badge takes right of the icon.
+local function dragBadgeTextWidth()
+    local lines = {}
+    for line in string.gmatch(L["Drag\nMe"], "[^\n]+") do lines[#lines + 1] = line end
+    return widestText(DRAG_BADGE_FONT, lines)
+end
+local function dragBadgeRoom()
+    return DRAG_BADGE_GAP + dragBadgeTextWidth() + DRAG_BADGE_PAD_X * 2
+end
 -- Every editor's own icon (editframe.sequenceDragIcon), for what follows a
 -- bar button or the overrides across all of them.
 local dragIcons = setmetatable({}, {__mode = "k"})
@@ -896,13 +949,14 @@ local function attachSequenceDragIcon(editframe, hostRow)
             _G.NumberFontNormalSmallGray and "NumberFontNormalSmallGray" or "GameFontNormalSmall")
         sequenceDragIcon.hotKey:SetDrawLayer("OVERLAY", 7)
         sequenceDragIcon.hotKey:Hide()
-        -- "DRAG ME!" badge under the Config page's icon
+        -- "Drag / Me" badge right of the Config page's icon
         -- (placeSequenceDragIcon shows it). A child frame so it draws over the
         -- icon's frame art; it takes no mouse, so dragging still grabs the icon.
         local badge = CreateFrame("Frame", nil, sequenceDragIcon)
-        badge.text = badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        badge.text = badge:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         badge.text:SetPoint("CENTER", 0, 0)
-        badge.text:SetText(L["DRAG ME!"])
+        badge.text:SetJustifyH("CENTER")
+        badge.text:SetText(L["Drag\nMe"])
         badge:Hide()
         sequenceDragIcon.dragLabel = badge
         sequenceDragIcon.watermark = GSE.CreateGSEWatermark(sequenceDragIcon)
@@ -915,9 +969,9 @@ local function attachSequenceDragIcon(editframe, hostRow)
         end)
         -- The editor's own tooltip, placed as every other field's on the page.
         sequenceDragIcon:SetScript("OnEnter", function(self)
-            -- DRAG ME! turns red and grows 12% while the mouse is over the icon.
+            -- The badge turns red and grows 12% while the mouse is over the icon.
             if self.dragLabel and self.dragLabel.text then
-                local face, size, flags = GameFontNormalSmall:GetFont()
+                local face, size, flags = DRAG_BADGE_FONT:GetFont()
                 self.dragLabel.text:SetFont(face, size * 1.12, flags or "")
                 self.dragLabel.text:SetTextColor(1, 0.2, 0.2)
             end
@@ -929,7 +983,7 @@ local function attachSequenceDragIcon(editframe, hostRow)
         end)
         sequenceDragIcon:SetScript("OnLeave", function(self)
             if self.dragLabel and self.dragLabel.text then
-                self.dragLabel.text:SetFont(GameFontNormalSmall:GetFont())
+                self.dragLabel.text:SetFont(DRAG_BADGE_FONT:GetFont())
                 self.dragLabel.text:SetTextColor(NORMAL_FONT_COLOR:GetRGB())
             end
             GSE.ClearTooltip(self.editframe)
@@ -963,9 +1017,7 @@ end
 -- (Larry, 2026-11-29). The area frame (ours, not pooled) runs from the top of
 -- the one box to the bottom of the other, so the icon takes its size from
 -- them, whatever height a skin gives a box.
--- Under the icon, clear of the watermark in its corner: the badge, a gap
--- above it.
-local DRAG_BELOW_GAP = 2
+-- Right of the icon, level with its middle: the badge, a gap between them.
 local function fitIcon(icon, h)
     if not (h and h > 0) then h = HEADER_ICON_SIZE end
     setDragIconSize(icon, math.max(DRAG_ICON_SIZE, math.floor(h + 0.5)))
@@ -983,13 +1035,14 @@ local function placeSequenceDragIcon(editframe, nameBox, authorBox)
     -- The badge only when the icon can be dragged: otherwise it is the GSE
     -- logo, not a sequence.
     local live = sequenceDragIcon.sequenceId ~= nil
-    -- The badge centred under the icon, sized to its text.
+    -- The badge right of the icon, sized to its text: as wide as its wider
+    -- line, as tall as the two.
     local badge = sequenceDragIcon.dragLabel
-    badge.text:SetFont(GameFontNormalSmall:GetFont())
-    badge:SetSize(math.ceil(badge.text:GetStringWidth()) + DRAG_BADGE_PAD_X * 2,
+    badge.text:SetFont(DRAG_BADGE_FONT:GetFont())
+    badge:SetSize(dragBadgeTextWidth() + DRAG_BADGE_PAD_X * 2,
         math.ceil(badge.text:GetStringHeight()) + DRAG_BADGE_PAD_Y * 2)
     badge:ClearAllPoints()
-    badge:SetPoint("TOP", sequenceDragIcon, "BOTTOM", 0, -DRAG_BELOW_GAP)
+    badge:SetPoint("LEFT", sequenceDragIcon, "RIGHT", DRAG_BADGE_GAP, 0)
     badge:SetShown(live)
     sequenceDragArea:SetParent(sequenceDragIcon:GetParent())
     sequenceDragArea:ClearAllPoints()
@@ -1498,6 +1551,8 @@ local function drawMetadataTab(editframe, container)
     -- 8 between Default Version and the PvE / PvP headings.
     addMetadataSpacer(container, 8)
 
+    -- The rows of both columns: their labels are fitted to the column.
+    local versionRows = {}
     local function versionDropdown(cfg)
         local dd = UI:Create("Dropdown")
         dd:SetLabel(cfg.label)
@@ -1536,6 +1591,7 @@ local function drawMetadataTab(editframe, container)
         if dd.SetFlowFillRemaining then dd:SetFlowFillRemaining(true) end
         local row = inlineFieldRow(cfg.label, dd, labelWidth)
         if row.SetFlowOffset then row:SetFlowOffset(METADATA_VERSION_ROW_INDENT, 0) end
+        versionRows[#versionRows + 1] = row
         return row
     end
 
@@ -1562,8 +1618,11 @@ local function drawMetadataTab(editframe, container)
         pvpColumn:AddChild(versionDropdown(cfg))
     end
 
-    local splitColumns = addVersionColumns(container, pveColumn, pvpColumn, fieldColumnWidth, function(width)
-        local ddWidth = columnDropdownWidth(width, labelWidth)
+    local minLabelWidth = versionLabelMinWidth()
+    local splitColumns = addVersionColumns(container, pveColumn, pvpColumn, versionColumnMinWidth(minLabelWidth), function(width)
+        local rowLabelWidth = versionLabelWidth(width, labelWidth, minLabelWidth)
+        fitVersionLabels(versionRows, rowLabelWidth)
+        local ddWidth = columnDropdownWidth(width, rowLabelWidth)
         speciddropdown:SetWidth(ddWidth)
         defaultdropdown:SetWidth(ddWidth)
     end)
@@ -1695,9 +1754,10 @@ GUIDrawMetadataEditor = function(editframe, container)
     if header.SetListPadding then header:SetListPadding(0, 0, 0, 0) end
     local labelWidth = headerLabelWidth()
     -- Each row is label, box, then the icon's room, centred as one: the icon
-    -- stands in that room, right of both boxes. A page too narrow for it all
-    -- takes the width off the boxes, and a row never wraps.
-    local iconRoom = HEADER_ICON_GAP + HEADER_ICON_SIZE
+    -- stands in that room, right of both boxes, and its badge right of it. A
+    -- page too narrow for it all takes the width off the boxes, and a row
+    -- never wraps.
+    local iconRoom = HEADER_ICON_GAP + HEADER_ICON_SIZE + dragBadgeRoom()
     local pageWidth = metadataContentWidth(editframe, container) - 2 * CONFIG_CONTENT_LEFT_PADDING
     local boxWidth = math.max(HEADER_FIELD_MIN_WIDTH,
         math.min(HEADER_FIELD_WIDTH, pageWidth - labelWidth - HEADER_FLOW_GAP - iconRoom))
@@ -2007,9 +2067,9 @@ function GSE.GUI.DrawElementVersionConfig(editframe, container, element, onChang
 
     local headerBlock = METADATA_HEADER_HEIGHT + 10
     local columnHeight = headerBlock + math.max(#pveVersionConfigs, #pvpVersionConfigs) * INLINE_ROW_HEIGHT
-    local minWidth = labelWidth + 8 + MIN_COLUMN_DROPDOWN_WIDTH + FIELD_COLUMN_EXTRA_WIDTH
-        + METADATA_VERSION_ROW_INDENT
-    local columns = {}
+    local minLabelWidth = versionLabelMinWidth()
+    local minWidth = versionColumnMinWidth(minLabelWidth)
+    local columns, versionRows = {}, {}
     for i, section in ipairs({{T("PvE"), pveVersionConfigs}, {T("PvP"), pvpVersionConfigs}}) do
         local column = metadataColumn(minWidth, columnHeight)
         local heading = metadataHeading(section[1], minWidth)
@@ -2022,13 +2082,16 @@ function GSE.GUI.DrawElementVersionConfig(editframe, container, element, onChang
                 meta[key] = (n ~= tonumber(meta.Default)) and n or nil
             end, true)
             if row.SetFlowOffset then row:SetFlowOffset(METADATA_VERSION_ROW_INDENT, 0) end
+            versionRows[#versionRows + 1] = row
             column:AddChild(row)
         end
         columns[i] = column
     end
     local defaultDropdown = defaultRow.children and defaultRow.children[2]
     addVersionColumns(container, columns[1], columns[2], minWidth, function(width)
-        local ddWidth = columnDropdownWidth(width, labelWidth)
+        local rowLabelWidth = versionLabelWidth(width, labelWidth, minLabelWidth)
+        fitVersionLabels(versionRows, rowLabelWidth)
+        local ddWidth = columnDropdownWidth(width, rowLabelWidth)
         if defaultDropdown then defaultDropdown:SetWidth(ddWidth) end
         if scopeDropdown then scopeDropdown:SetWidth(ddWidth) end
     end)()
