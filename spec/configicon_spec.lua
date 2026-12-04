@@ -31,6 +31,36 @@ describe("the Configuration page's drag icon", function()
     assert.truthy(page:find("math.min(HEADER_FIELD_WIDTH, pageWidth - labelWidth - HEADER_FLOW_GAP - iconRoom)", 1, true))
   end)
 
+  -- Larry, 2026-12-04: "move the Drag me to the right side of the icon
+  -- stacked": Drag over Me, each centred on the other.
+  it("has its badge right of it, two centred lines, with room kept for it in the rows", function()
+    assert.truthy(src:find('badge.text:SetJustifyH("CENTER")\n        badge.text:SetText(L["Drag\\nMe"])\n', 1, true))
+    local place = body("local function placeSequenceDragIcon(editframe, nameBox, authorBox)", "\nend\n")
+    assert.truthy(place:find('badge:SetPoint("LEFT", sequenceDragIcon, "RIGHT", DRAG_BADGE_GAP, 0)', 1, true))
+    assert.is_nil(place:find('"BOTTOM"', 1, true) and place:find('badge:SetPoint("TOP"', 1, true), "not under the icon")
+    -- As wide as its wider line: the two are measured apart.
+    assert.truthy(place:find("badge:SetSize(dragBadgeTextWidth() + DRAG_BADGE_PAD_X * 2,", 1, true))
+    local width = body("local function dragBadgeTextWidth()", "\nend\n")
+    assert.truthy(width:find('for line in string.gmatch(L["Drag\\nMe"], "[^\\n]+") do', 1, true))
+    -- Larry, 2026-12-04: "increase Text Size to size of a button text".
+    -- A button's text is GameFontNormal (UIPanelButtonTemplate's NormalFont).
+    assert.truthy(src:find("\nlocal DRAG_BADGE_FONT = GameFontNormal\n", 1, true))
+    assert.truthy(width:find("return widestText(DRAG_BADGE_FONT, lines)", 1, true), "measured in the font it is drawn in")
+    assert.truthy(place:find("badge.text:SetFont(DRAG_BADGE_FONT:GetFont())", 1, true))
+    assert.truthy(src:find('badge.text = badge:CreateFontString(nil, "OVERLAY", "GameFontNormal")\n', 1, true))
+    local icon = body("local function attachSequenceDragIcon(editframe, hostRow)", "\nend\n")
+    assert.is_nil(icon:find("GameFontNormalSmall:GetFont()", 1, true), "hover and leave use the badge's font too")
+    -- The rows keep its room, so they stay centred and a narrow page takes
+    -- the width off the boxes.
+    local page = body("GUIDrawMetadataEditor = function(editframe, container)", "\nend\n")
+    assert.truthy(page:find("local iconRoom = HEADER_ICON_GAP + HEADER_ICON_SIZE + dragBadgeRoom()", 1, true))
+    local notes = assert(io.open("GSE/Localization/ModL_enUS.lua", "r"))
+    local text = notes:read("*a"):gsub("\r\n", "\n")
+    notes:close()
+    assert.truthy(text:find('\nL["Drag\\nMe"] = true\n', 1, true))
+    assert.is_nil(text:find("DRAG ME!", 1, true), "the old one-line text")
+  end)
+
   it("has no slot under the PvP versions any more", function()
     assert.is_nil(src:find("dragSlot", 1, true))
     assert.is_nil(src:find("DRAG_SLOT_MIN_HEIGHT", 1, true))
