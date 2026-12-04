@@ -717,6 +717,7 @@ L["Advanced Export"] = true
 L["Set Key to Bind"] = true
 L["Keybind"] = true
 L["Help"] = true
+L["Click to Open and Set in\nBlizzard's Keybind\nMenu"] = true
 L["Hide the Editor's Tabs"] = true
 L["Hide the tabs on the Editor's right edge. The tree then shows everything, as with Show the Full Tree, and has an Import row."] = true
 L["Show the Full Tree"] = true
