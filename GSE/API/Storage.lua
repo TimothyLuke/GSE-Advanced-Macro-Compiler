@@ -1476,6 +1476,46 @@ local function safeGetSpellInfo(spellIdentifier)
     return nil
 end
 
+-- What an If block's check and a variable see as C_SpellBook: WoW's own, but
+-- IsSpellInSpellBook takes a spell's name too.  WoW's takes a spell ID only
+-- and errors on a name (WoW Forever, 2026-12-04: "bad argument #1 ... Usage:
+-- ... IsSpellInSpellBook(spellID ...)"), and an If whose check errors takes
+-- its False branch, so =C_SpellBook.IsSpellInSpellBook("Serpent Sting") was
+-- false for a hunter who knows it.  The name is turned into the ID the client
+-- has for it (the rank the character knows) and WoW is asked about that; a
+-- name the client has nothing for is a spell not in the book.  Only this
+-- environment's copy: WoW's own table is not written to.
+if type(_G.C_SpellBook) == "table" then
+    gseEvalEnv.C_SpellBook = setmetatable({
+        IsSpellInSpellBook = function(spell, ...)
+            if type(spell) == "string" then
+                local id = tonumber(spell)
+                if not id then
+                    local info = safeGetSpellInfo(spell)
+                    id = info and info.spellID
+                    if not id then return false end
+                end
+                spell = id
+            end
+            return _G.C_SpellBook.IsSpellInSpellBook(spell, ...)
+        end,
+    }, {__index = _G.C_SpellBook})
+end
+
+-- An If block whose check errors takes its False branch.  Said in chat, once
+-- for each check and error in a session: sequences recompile often (a new
+-- target out of combat), and said nowhere, a sequence that skipped half its
+-- blocks gave no reason for it (Larry, 2026-12-04).
+local ifCheckErrorsSaid = {}
+local function reportIfCheckError(check, err)
+    err = tostring(err)
+    local key = check .. "\001" .. err
+    if ifCheckErrorsSaid[key] then return end
+    ifCheckErrorsSaid[key] = true
+    GSE.Print(string.format(L["The If block check %s failed, so its False branch is used: %s"], check, err),
+        L["Sequence Compile Error"])
+end
+
 -- Track which class libraries have been decompressed into GSE.Library.
 GSE.LoadedClasses = GSE.LoadedClasses or {}
 
@@ -4503,11 +4543,13 @@ function GSE.processAction(action, metaData, variables, path)
                 --@debug@
                 GSE.PrintDebugMessage("If-block eval error: " .. tostring(result), "Storage")
                 --@end-debug@
+                reportIfCheckError(funct, result)
             end
         else
             --@debug@
             GSE.PrintDebugMessage("If-block load error: " .. tostring(loadErr), "Storage")
             --@end-debug@
+            reportIfCheckError(funct, loadErr)
         end
 
         local actions
