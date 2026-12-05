@@ -17,7 +17,9 @@ describe("the Configuration page's PvE and PvP columns", function()
   local compile = loadstring or load
 
   local function number(name)
-    return tonumber(assert(src:match("\nlocal " .. name .. " = (%d+)\n"), name .. " not found"))
+    -- In parentheses: assert hands back its message as well, and tonumber
+    -- would take that as the base.
+    return tonumber((assert(src:match("\nlocal " .. name .. " = (%d+)\n"), name .. " not found")))
   end
   local function fn(name, args)
     local body = assert(src:match("\nlocal function " .. name .. "%(" .. args .. "%)\n(.-)\nend\n"), name .. " not found")
