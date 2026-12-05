@@ -169,6 +169,54 @@ local function storeMergedSequence(classid, id, sequenceName, reason, sealed)
     return true
 end
 
+-- Two versions holding the same thing, whatever tables they are.
+--
+-- A stored version is not the table that was imported. Once loaded, GSE gives
+-- each block an icon and takes a #showtooltip line out of a block's macro
+-- (GSE.HydrateClassActionIcons, GSE.ApplyShowTooltipToAction), and the Editor
+-- saves an If's empty branch as an empty list where an import may have none.
+-- None of that is a different version, so none of it counts here.
+--
+-- Nor is what GSE writes as empty: a compiled version carries
+-- InbuiltVariables = {Combat = false}, and an Editor save gives a block
+-- unit = "". Absent, false, an empty string and a table of only those are all
+-- nothing.
+--
+-- derived: also leave out what GSE works out for itself (the icons, the
+-- #showtooltip line). The merge asks that way. The Editor does not: an icon
+-- the player picked is an edit.
+local DERIVED_KEYS = {Icon = true, IconUserSelected = true}
+local function nothing(v)
+    if v == nil or v == false or v == "" then return true end
+    if type(v) ~= "table" then return false end
+    for _, held in pairs(v) do
+        if not nothing(held) then return false end
+    end
+    return true
+end
+local function sameVersion(a, b, derived, key)
+    if a == b or (nothing(a) and nothing(b)) then return true end
+    if derived and type(a) == "string" and type(b) == "string" and (key == "macro" or key == "macrotext")
+        and GSE.SplitShowTooltipDirectives then
+        return (GSE.SplitShowTooltipDirectives(a)) == (GSE.SplitShowTooltipDirectives(b))
+    end
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    for k, v in pairs(a) do
+        if not (derived and DERIVED_KEYS[k]) and not sameVersion(v, b[k], derived, k) then return false end
+    end
+    for k, v in pairs(b) do
+        if not (derived and DERIVED_KEYS[k]) and a[k] == nil and not nothing(v) then return false end
+    end
+    return true
+end
+
+--- Whether two sequences hold the same thing, icons included. The Editor asks
+--- this of its working copy and what it loaded, to know nothing is unsaved.
+function GSE.SameSequenceContent(a, b) return sameVersion(a, b) end
+
+-- What a merge puts in front of the name of a version it left behind.
+local OLD_TAG = "Old-"
+
 function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
     -- The label: a RENAME's new name, else what the stored or incoming
     -- sequence is called.
@@ -223,19 +271,106 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         if type(newSequence.Versions) ~= "table" then
             newSequence.Versions = {}
         end
+        -- A version the stored sequence already has is not added again. A
+        -- plugin pack imports all its sequences when its version changes, and
+        -- each one that had not changed gained a copy of itself (#2296).
+        -- placed[k] is where incoming version k now is in the stored sequence.
+        local merged = GSE.Library[classid][id]
+        local placed, firstAdded = {}, nil
+        -- had: how many versions were here; kept[i]: the update brings i too.
+        local had, kept = #merged.Versions, {}
         for k, v in ipairs(newSequence.Versions) do
-            --@debug@
-            GSE.PrintDebugMessage("adding " .. k, "Storage")
-            --@end-debug@
-            table.insert(GSE.Library[classid][id].Versions, v)
+            local at
+            for i, have in ipairs(merged.Versions) do
+                if sameVersion(have, v, true) then
+                    at = i
+                    kept[i] = true
+                    break
+                end
+            end
+            if not at then
+                --@debug@
+                GSE.PrintDebugMessage("adding " .. k, "Storage")
+                --@end-debug@
+                table.insert(merged.Versions, v)
+                at = #merged.Versions
+                firstAdded = firstAdded or at
+            end
+            placed[k] = at
         end
         --@debug@
         GSE.PrintDebugMessage("Finished colliding entry entry", "Storage")
         --@end-debug@
-        GSE.Print(string.format(L["Extra Sequence Versions of %s have been added."], sequenceName), GNOME)
-        GSE.ComputeSequenceDependencies(GSE.Library[classid][id])
         if GSE.PendingSealedImports then GSE.PendingSealedImports[sequenceName] = nil end
-        storeMergedSequence(classid, id, sequenceName, "merge-needs-repack")
+        if firstAdded then
+            -- What came in is what runs. The update's versions go on top, in
+            -- the update's order, with its default the default; the versions
+            -- it left behind follow, in the order they were in. Before, new
+            -- versions went on the end, the default stayed on the oldest and
+            -- the button kept playing it (#2296).
+            if type(merged.MetaData) ~= "table" then merged.MetaData = {Name = sequenceName} end
+            -- An update that names no default runs its first version, as
+            -- GSE.GetActiveVersion reads it.
+            local incomingDefault = type(newSequence.MetaData) == "table" and tonumber(newSequence.MetaData.Default) or 1
+            local at = placed[incomingDefault] or firstAdded
+            -- A version that was here and is not in the update is an old one,
+            -- and its name says so: "Old-Burst". One with no name is named by
+            -- where it was, "Old-Default" or "Old-Version 2" -- before
+            -- anything moves, as that is what it read as until now.
+            for i = 1, had do
+                local old = merged.Versions[i]
+                if not kept[i] and type(old) == "table" then
+                    local name = old.Label
+                    if type(name) ~= "string" or name == "" then
+                        name = (i == 1) and L["Default"] or (L["Version"] .. " " .. i)
+                    end
+                    if name:sub(1, #OLD_TAG) ~= OLD_TAG then old.Label = OLD_TAG .. name end
+                end
+            end
+            -- movedTo[i]: where the version that is at i now ends up.
+            local ordered, movedTo = {}, {}
+            for k = 1, #newSequence.Versions do
+                local i = placed[k]
+                if not movedTo[i] then
+                    ordered[#ordered + 1] = merged.Versions[i]
+                    movedTo[i] = #ordered
+                end
+            end
+            for i = 1, #merged.Versions do
+                if not movedTo[i] then
+                    ordered[#ordered + 1] = merged.Versions[i]
+                    movedTo[i] = #ordered
+                end
+            end
+            merged.Versions = ordered
+            -- A context that names a version (Raid, Party, PvP...). One the
+            -- update left behind is replaced by the update's version of the
+            -- same number, so the context plays what came in. Any other --
+            -- one the update still brings, or one with no version of that
+            -- number in the update -- is still the one named, wherever it is
+            -- now.
+            for _, key in ipairs(GSE.GetContextVersionKeys()) do
+                local n = tonumber(merged.MetaData[key])
+                if n and movedTo[n] then
+                    local replaced = n <= had and not kept[n] and placed[n]
+                    merged.MetaData[key] = movedTo[replaced or n]
+                end
+            end
+            merged.MetaData.Default = movedTo[at]
+            GSE.Print(string.format(L["Extra Sequence Versions of %s have been added."], sequenceName), GNOME)
+            GSE.ComputeSequenceDependencies(merged)
+            storeMergedSequence(classid, id, sequenceName, "merge-needs-repack")
+        else
+            -- Every incoming version is here already.
+            GSE.Print(L["No changes were made to "] .. sequenceName, GNOME)
+            if fromClass ~= nil and fromClass ~= classid then
+                -- Nothing new, but it is filed under another class now.
+                storeMergedSequence(classid, id, sequenceName, "merge-needs-repack")
+            elseif GSE.SettleCollections then
+                -- Nothing to store, as for Ignore below.
+                GSE.SettleCollections("sequence", sequenceName, id, classid)
+            end
+        end
     elseif action == "REPLACE" then
         local _, fromClass = GSE.SequenceEnvelope(id)
         if fromClass ~= nil and fromClass ~= classid and GSE.Library[fromClass] then

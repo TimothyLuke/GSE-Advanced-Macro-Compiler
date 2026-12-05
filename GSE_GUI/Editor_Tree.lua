@@ -613,6 +613,31 @@ function GSE.GUI.DropUnsavedVersions(editframe)
     GSE.EnsureSequenceLoaded(classid, id)
 end
 
+--- The open sequence was changed somewhere else: an import, a merge, another
+--- window. With nothing unsaved here the Editor takes the stored sequence as
+--- its working copy again and draws the open page from it, so a version a
+--- merge added opens and the Configuration page shows the default it moved
+--- (#2296: both waited for a /reload). With something unsaved it keeps what it
+--- has, and the caller says the view is behind, as before. True when it
+--- reloaded.
+function GSE.GUI.AdoptRemoteSequence(editframe)
+    local classid, id = tonumber(editframe.OrigClassID or editframe.ClassID), editframe.SequenceID
+    if not (classid and id and editframe.Sequence and editframe.LoadedSequence) then return false end
+    -- The page in the pane holds the tables of the copy about to be replaced,
+    -- so it is only replaced when that page can be drawn again.
+    local status = editframe.treeContainer and (editframe.treeContainer.status or editframe.treeContainer.localstatus)
+    local selected = status and status.selected
+    if not (selected and selected:find(tostring(id), 1, true)) then return false end
+    if not GSE.SameSequenceContent(editframe.Sequence, editframe.LoadedSequence) then return false end
+    if not GSE.SequenceEnvelope(id, classid) then return false end
+    -- The key a tree node carries is class, spec, id; the loader reads class and id.
+    GSE.GUILoadEditor(editframe, classid .. ",0," .. id)
+    C_Timer.After(0, function()
+        GSE.GUI.SelectEditorTreePath(editframe, selected)
+    end)
+    return true
+end
+
 function GSE.GUI.GetLastSequenceEditorPath()
     local opts = GetSequenceEditorOptions()
     local path = opts and opts.lastSequencePath
