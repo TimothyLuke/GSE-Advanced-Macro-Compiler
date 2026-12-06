@@ -500,6 +500,15 @@ local function MacroBlockFrameDepth(keyPath)
     return math.max(0, #(keyPath or {}) - 1)
 end
 
+-- An If block's True ([1]) and False ([2]) branches, each a list of blocks.
+-- One made outside the Editor can leave a branch out altogether; the Editor
+-- draws and edits both, so a missing one is given as an empty list.
+local function ensureIfBranches(action)
+    if type(action[1]) ~= "table" then action[1] = {} end
+    if type(action[2]) ~= "table" then action[2] = {} end
+    return action
+end
+
 -- Visible compiled length, matching what the runtime emits and what WoW would
 -- count once color escapes are stripped. UnEscapeString already removes both
 -- single and doubled |c..|r forms, so this is the right thing to count.
@@ -6352,6 +6361,11 @@ function GSE.CreateEditor()
                 layout3:AddChild(macroGroup)
                 pcontainer:AddChild(layout3)
             elseif action.Type == Statics.Actions.If then
+                -- An If made outside the Editor can come with a branch left
+                -- out altogether (a False with nothing in it). The compiler
+                -- takes that; here it is given the empty branch the Editor
+                -- makes itself, so it draws and blocks can be added to it.
+                ensureIfBranches(action)
                 local macroPanel = UI:Create("InlineGroup")
                 StyleEditorFrame(macroPanel, MacroBlockFrameDepth(keyPath), true, action.Type)
                 RegisterMacroBlockDragTarget(macroPanel.frame, keyPath)
