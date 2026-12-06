@@ -575,6 +575,7 @@ L[
 --3.0.20
 L["Sequence Compile Error"] = true
 L["If Blocks Require a variable."] = true
+L["The If block check %s failed, so its False branch is used: %s"] = true
 
 --3.0.35
 L["Default Debugger Height"] = true
