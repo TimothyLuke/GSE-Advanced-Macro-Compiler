@@ -2479,6 +2479,10 @@ local function ManageTree(editframe)
             node.text = "|cFFFF3030" .. label .. " |r"
             node.icon = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew"  -- swap for any flag texture
         else
+            -- A condition WoW does not know in what it runs: yellow, as its
+            -- version is, so a user can find where the chat message came from.
+            local macroError = GSE.MacroOptionErrors and GSE.MacroOptionErrors[GSE.ResolveSequenceId(elements[3])]
+            if macroError then node.text = "|cFFFFFF00" .. label .. "|r" end
             -- Build version children for ANY sequence already in memory. The
             -- expensive half of laziness is the decompress above (still gated
             -- on wantVersions); assembling children for a record already in the
@@ -2488,9 +2492,13 @@ local function ManageTree(editframe)
             -- expanded nor selected at the moment ManageTree runs.
             if loadedSeq then
                 for i, j in ipairs(loadedSeq.Versions) do
+                    local text = editframe.BuildVersionLabel(tostring(i), j.Label)
+                    if macroError and tonumber(macroError.version) == i then
+                        text = "|cFFFFFF00" .. text .. "|r"
+                    end
                     table.insert(node.children, {
                         value = i,
-                        text = editframe.BuildVersionLabel(tostring(i), j.Label)
+                        text = text
                     })
                 end
             end
