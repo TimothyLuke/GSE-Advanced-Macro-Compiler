@@ -70,7 +70,10 @@ local function render(v)
 end
 
 -- luassert is a callable table: assert(x) plus assert.equals(a, b) etc.
-local luassert = setmetatable({}, {__call = function(_, v, msg) if not v then error(msg or "assertion failed", 2) end return v end})
+-- Called, it returns every argument, as Lua's assert and busted's do. It
+-- returned the first only, so tonumber(assert(value, "message")) passed here
+-- and failed in the build, where the message became tonumber's base.
+local luassert = setmetatable({}, {__call = function(_, v, msg, ...) if not v then error(msg or "assertion failed", 2) end return v, msg, ... end})
 function luassert.equals(expected, actual, msg)
   if expected ~= actual then
     error((msg or "") .. " expected " .. render(expected) .. ", got " .. render(actual), 2)
