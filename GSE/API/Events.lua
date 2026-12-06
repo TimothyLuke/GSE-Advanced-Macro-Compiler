@@ -955,14 +955,42 @@ local function hookCountKeep(button)
 end
 -- The proc glow while the spell whose icon shows is lit up by a proc
 -- (C_SpellActivationOverlay). On a LibActionButton bar the library shows its
--- own (labGlow). Elsewhere the bar's own alert manager, so it looks and is
--- skinned like every other button's: an override slot holds no action, so the
--- bar takes the alert down on its own updates and it is put back with no
--- birth animation. (The bar reads the manager's state only at the end of its
--- Update, after its protected writes.)
+-- own (labGlow). Elsewhere a frame of GSE's own, made from the bar's alert
+-- template so it looks like every other button's. Never through the bar's
+-- alert manager (ActionButtonSpellAlertManager): called from an addon, it
+-- leaves the button's alert state and alert frame written by that addon. The
+-- bar's own Update reads both, and every button updated after it in the same
+-- pass then has its protected SetAttribute blocked in combat (#2297).
 local overrideGlowing = setmetatable({}, {__mode = "k"})
-local applyingGlow -- our own ShowAlert/HideAlert, not the bar's
+local overrideAlertFrames = setmetatable({}, {__mode = "k"}) -- false: this client has no template
 local applyOverrideUsable -- below: the icon's tint follows its spell
+local function overrideAlertFrame(button, create)
+    local frame = overrideAlertFrames[button]
+    if frame == nil and create then
+        local ok, made = pcall(CreateFrame, "Frame", nil, button, "ActionButtonSpellAlertTemplate")
+        frame = ok and made or false
+        if frame then
+            -- As the bar sizes its own.
+            local width, height = button:GetSize()
+            frame:SetSize(width * 1.4, height * 1.4)
+            frame:SetPoint("CENTER", button, "CENTER", 0, 0)
+        end
+        overrideAlertFrames[button] = frame
+    end
+    return frame or nil
+end
+local function showOverrideAlert(button)
+    local frame = overrideAlertFrame(button, true)
+    if not frame then return end
+    frame:Show()
+    if frame.ProcStartAnim then frame.ProcStartAnim:Play() end
+end
+local function hideOverrideAlert(button)
+    local frame = overrideAlertFrame(button)
+    if not frame then return end
+    frame:Hide()
+    if frame.ProcStartAnim then frame.ProcStartAnim:Stop() end
+end
 -- The proc glow's art, as Blizzard picks it for its own buttons (its
 -- CheckAndSetArtStyle, which skips a button with no bar): with the assisted
 -- highlight on -- or its reduce-highlights option, while an assisted-combat
@@ -970,7 +998,7 @@ local applyOverrideUsable -- below: the icon's tint follows its spell
 -- ring beside it stays readable. Its rule reads the button's action slot;
 -- an override has none, so the spell its icon shows stands in.
 local function styleOverrideAlert(button)
-    local alert = button and button.SpellActivationAlert
+    local alert = button and overrideAlertFrame(button)
     local manager = _G.AssistedCombatManager
     if not (alert and alert.ProcAltGlow and alert.ProcStartFlipbook and alert.ProcLoopFlipbook
         and manager and manager.IsRotationSpell and manager.IsAssistedHighlightActive) then return end
@@ -987,11 +1015,10 @@ local function styleOverrideAlert(button)
     alert.ProcLoopFlipbook:SetShown(not thin)
     alert.ProcAltGlow:SetShown(thin)
 end
-local function applyOverrideGlow(button, reassert)
+local function applyOverrideGlow(button)
     local overlay = _G.C_SpellActivationOverlay
     if not (button and button.GetAttribute and overlay and overlay.IsSpellOverlayed) then return end
-    local lib, alerts = labLib(button), _G.ActionButtonSpellAlertManager
-    if not lib and not (alerts and alerts.ShowAlert and alerts.HideAlert) then return end
+    local lib = labLib(button)
     local showing = overrideShowing(button)
     local spellID, lit = overrideSpell[button], false
     if spellID and showing then
@@ -999,51 +1026,73 @@ local function applyOverrideGlow(button, reassert)
         if isSecretValue(lit) then return end
         lit = lit and true or false
     end
-    if lit == (overrideGlowing[button] or false) and not (lit and reassert) then return end
+    if lit == (overrideGlowing[button] or false) then return end
     overrideGlowing[button] = lit or nil
-    applyingGlow = true
     if lib then
         if lit or showing then labGlow(button, lib, lit) end
     elseif lit then
-        pcall(alerts.ShowAlert, alerts, button, reassert)
+        -- shortcut: a macro in the slot showing the same spell gets the bar's glow too, hide ours then if seen.
+        showOverrideAlert(button)
         styleOverrideAlert(button)
-    elseif showing or not button:GetAttribute("gse-button") then -- a real action's glow is the bar's to show
-        pcall(alerts.HideAlert, alerts, button)
+    else
+        hideOverrideAlert(button)
     end
-    applyingGlow = nil
-end
-if _G.ActionButtonSpellAlertManager and _G.ActionButtonSpellAlertManager.HideAlert then
-    hooksecurefunc(_G.ActionButtonSpellAlertManager, "HideAlert", function(_, button)
-        if not applyingGlow and overrideGlowing[button] then applyOverrideGlow(button, true) end
-    end)
 end
 -- Blizzard's assisted highlight: the blue glow on the spell its rotation
 -- helper would cast next, for players who turned that option on. Its list of
 -- buttons only holds slots with an action, so an override whose icon shows
--- that spell is given the same frame through Blizzard's own call. A
--- LibActionButton bar does its own (GetSpellId, above).
--- shortcut: not put back if the bar hides it on an action change, add a hook if seen.
+-- that spell gets the same glow in a frame of GSE's own, made from
+-- Blizzard's template as Blizzard makes its own. Never through Blizzard's
+-- SetAssistedHighlightFrameShown: called from an addon it leaves the
+-- button's highlight frame written by that addon, for the bar's own Update
+-- to read (#2297). A LibActionButton bar does its own (GetSpellId, above).
 local overrideAssisted = setmetatable({}, {__mode = "k"})
+local overrideAssistFrames = setmetatable({}, {__mode = "k"}) -- false: this client has no template
+local function overrideAssistFrame(button, create)
+    local frame = overrideAssistFrames[button]
+    if frame == nil and create then
+        local ok, made = pcall(CreateFrame, "Frame", nil, button, "ActionBarButtonAssistedCombatHighlightTemplate")
+        frame = ok and made and made.Flipbook and made.Flipbook.Anim and made or false
+        if frame then
+            frame:SetPoint("CENTER")
+            local bar = _G.MainActionBar
+            if bar and bar.GetEndCapsFrameLevel then
+                pcall(function() frame:SetFrameLevel(bar:GetEndCapsFrameLevel() - 1) end)
+            end
+            -- One frame of the flipbook, not the whole texture.
+            frame.Flipbook.Anim:Play()
+            frame.Flipbook.Anim:Stop()
+            -- The template's glow is 66 on a 45 button; in proportion on any other.
+            local size = (button.GetWidth and button:GetWidth() or 45) * 66 / 45
+            frame.Flipbook:SetSize(size, size)
+        end
+        overrideAssistFrames[button] = frame
+    end
+    return frame or nil
+end
 local function applyOverrideAssist(button)
     local manager = _G.AssistedCombatManager
-    if not (button and button.GetAttribute and manager and manager.SetAssistedHighlightFrameShown
-        and manager.IsAssistedHighlightActive) or labLib(button) then return end
+    if not (button and button.GetAttribute and manager and manager.IsAssistedHighlightActive)
+        or labLib(button) then return end
     local spellID, nextSpell, shown = overrideSpell[button], manager.lastNextCastSpellID, false
     if spellID and nextSpell and not isSecretValue(nextSpell) and manager:IsAssistedHighlightActive()
         and overrideShowing(button) then
         shown = spellID == nextSpell
     end
-    if not shown and not overrideAssisted[button] then return end -- never hide a real action's
+    if not shown and not overrideAssisted[button] then return end
     overrideAssisted[button] = shown or nil
-    pcall(manager.SetAssistedHighlightFrameShown, manager, button, shown)
-    -- Blizzard shrinks the glow (66 on its 45 buttons) to 48 for any button
-    -- with no action slot, meant for the small stance buttons; a slotless
-    -- override button (the GSE Action Bar's) gets the template's size back,
-    -- in proportion to the button.
-    local glow = shown and button.action == nil and button.AssistedCombatHighlightFrame
-    if glow and glow.Flipbook and button.GetWidth then
-        local size = (button:GetWidth() or 45) * 66 / 45
-        glow.Flipbook:SetSize(size, size)
+    local frame = overrideAssistFrame(button, shown)
+    if not frame then return end
+    if not shown then
+        frame:Hide()
+        return
+    end
+    frame:Show()
+    -- As Blizzard's: it moves in combat only.
+    if manager.affectingCombat then
+        frame.Flipbook.Anim:Play()
+    else
+        frame.Flipbook.Anim:Stop()
     end
 end
 if _G.AssistedCombatManager and _G.EventRegistry and _G.EventRegistry.RegisterCallback then
@@ -2282,13 +2331,19 @@ local function refreshClearedOverrideIcon(button)
     C_Timer.After(0, function()
         if not button or not button.GetAttribute then return end
         if button:GetAttribute("gse-button") then return end -- re-armed: keep its GSE icon
-        -- Let WoW repaint from the real slot. button:Update() (retail ActionButton
-        -- mixin / LAB) or the global ActionButton_Update (Classic/MoP). Our
+        -- A bar addon's own button repaints itself from the real slot:
+        -- button:Update() or the global ActionButton_Update. Our
         -- ActionButton_Update hook is a no-op here because gse-button is nil.
-        if type(button.Update) == "function" and pcall(button.Update, button) then return end
-        if ActionButton_Update and pcall(ActionButton_Update, button) then return end
-        -- Fallback: paint straight from the slot, or clear the icon if it's empty.
+        -- Never a frame Blizzard made (its global is still Blizzard's): run
+        -- from an addon, its Update leaves the button's fields written by that
+        -- addon for Blizzard's own later updates to read (#2297).
         local btnName = button.GetName and button:GetName()
+        local blizzardMade = btnName and _G.issecurevariable and _G.issecurevariable(btnName)
+        if not blizzardMade then
+            if type(button.Update) == "function" and pcall(button.Update, button) then return end
+            if ActionButton_Update and pcall(ActionButton_Update, button) then return end
+        end
+        -- Paint straight from the slot, or clear the icon if it's empty.
         local icon = button.icon or (btnName and _G[btnName .. "Icon"])
         if not icon then return end
         local slot = getButtonEffectiveSlot(button)
