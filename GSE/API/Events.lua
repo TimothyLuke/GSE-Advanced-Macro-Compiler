@@ -1485,6 +1485,19 @@ local function showGSEButtonTooltip(btn)
     GameTooltip:Show()
 end
 
+-- One tooltip build at a time (#2298). Something else on the client (another
+-- addon's tooltip or hover hook) can run the button's hover again from inside
+-- the tooltip being built; each pass would start another, to a C stack
+-- overflow. The flag comes down even when the build errors.
+local buildingOverrideTooltip = false
+local function showOverrideTooltip(btn)
+    if buildingOverrideTooltip then return end
+    buildingOverrideTooltip = true
+    local ok, err = pcall(showGSEButtonTooltip, btn)
+    buildingOverrideTooltip = false
+    if not ok then error(err, 0) end
+end
+
 -- Keep override icons in full colour (#2123, approach from PR #2124). Off by
 -- default: GSEOptions.actionBarKeepIconColour.
 --
@@ -1573,7 +1586,7 @@ local function hookButtonIconUpdates(Button)
     end
     _G[Button]:HookScript("OnEnter", function(self)
         restoreIconNow(self)
-        showGSEButtonTooltip(self)
+        showOverrideTooltip(self)
     end)
     _G[Button]:HookScript("OnLeave", restoreIconNow)
     _G[Button]:HookScript("OnDragStart", overrideDragStart)
@@ -1625,7 +1638,7 @@ local function hookActionButtonUpdate()
         hooksecurefunc("ActionButton_SetTooltip", function(self)
             if not self or not self.GetAttribute then return end
             if not self:GetAttribute("gse-button") then return end
-            showGSEButtonTooltip(self)
+            showOverrideTooltip(self)
         end)
     end
 
