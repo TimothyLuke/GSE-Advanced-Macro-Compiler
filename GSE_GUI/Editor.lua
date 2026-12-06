@@ -5603,6 +5603,10 @@ function GSE.CreateEditor()
                 else
                     msvalueeditbox:SetDisabled(true)
                 end
+                -- The number box has no label, so its box sat above the dropdown's.
+                -- The dropdown's box is centred 29 below the row top in Blizzard's
+                -- style (measured on Forever) and 26 in GSE's own; the number box 25.
+                msvalueeditbox.flowYOffset = clicksdropdown.nativeDropdown and -4 or -1
                 pauseFields:AddChild(msvalueeditbox)
                 linegroup1:AddChild(pauseFields)
 
