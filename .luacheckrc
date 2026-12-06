@@ -482,6 +482,7 @@ globals = {
     "LE_PARTY_CATEGORY_INSTANCE",
     "ChatEdit_FocusActiveWindow",
     "GetMacroIndexByName",
+    "GetPetActionInfo",
     "GetNumMacros",
     "MAX_CHARACTER_MACROS",
     "MAX_ACCOUNT_MACROS",

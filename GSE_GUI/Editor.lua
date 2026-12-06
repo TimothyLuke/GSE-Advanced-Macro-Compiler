@@ -1475,7 +1475,7 @@ local function getActionIconType(action)
     if type(action) ~= "table" then return nil end
 
     local actionType = type(action.type) == "string" and strlower(action.type) or action.type
-    if actionType ~= "macro" and actionType ~= "spell" and actionType ~= "item" and actionType ~= "toy" then
+    if actionType ~= "macro" and actionType ~= "spell" and actionType ~= "item" and actionType ~= "toy" and actionType ~= "pet" then
         actionType = nil
     end
 
@@ -1522,6 +1522,15 @@ local function getActionAutoIcon(action)
         local itemKey = action.item or action.toy
         if itemKey then
             return notQuestionMark(select(10, C_Item.GetItemInfo(itemKey)))
+        end
+    elseif actionType == "pet" then
+        -- The pet bar slot's own icon; a token slot (Attack, Follow...) names
+        -- a global holding its texture, as Blizzard's pet bar reads it.
+        local slot = tonumber(action.action)
+        if slot and GetPetActionInfo then
+            local _, texture, isToken = GetPetActionInfo(slot)
+            if isToken then texture = _G[texture] end
+            return notQuestionMark(texture)
         end
     elseif actionType == "macro" then
         if isVariableAction(action) then return VARIABLE_BLOCK_ICON end
