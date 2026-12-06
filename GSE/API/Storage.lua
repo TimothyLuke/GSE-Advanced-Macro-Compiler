@@ -4464,7 +4464,7 @@ function GSE.processAction(action, metaData, variables, path)
             if action.MS == "GCD" or action.MS == "~~GCD~~" then
                 clicks = GSE.GetGCD() * 1000 / GSE.GetClickRate()
             else
-                clicks = action.MS and action.MS and 1000 -- pause for 1 second if no ms specified.
+                clicks = tonumber(action.MS) or 1000 -- pause for 1 second if the ms is not a number.
                 clicks = math.ceil(clicks / GSE.GetClickRate())
             end
         end

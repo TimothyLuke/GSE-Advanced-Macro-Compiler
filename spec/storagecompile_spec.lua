@@ -189,4 +189,42 @@ describe("Sequence compiler", function()
       assert.are.equal("macro", typeOf({Type = Statics.Actions.Action, type = "spell", spell = nil}))
     end)
   end)
+
+  describe("Pause blocks", function()
+    -- A pause compiles to that many presses that do nothing. The click rate
+    -- here is 100 ms and the GCD 1.5 s (setup above).
+    local function presses(block)
+      local compiled = GSE.processAction(block, {}, nil)
+      for _, v in ipairs(compiled) do assert.are.equal("click", v.type) end
+      return #compiled
+    end
+    local function pause(fields)
+      fields.Type = Statics.Actions.Pause
+      return fields
+    end
+
+    it("a pause in milliseconds lasts the number typed, not one second", function()
+      assert.are.equal(30, presses(pause({MS = 3000})))
+      assert.are.equal(5, presses(pause({MS = 500})))
+      assert.are.equal(3, presses(pause({MS = 250}))) -- rounded up to whole presses
+    end)
+
+    it("takes the number when it was saved as text", function()
+      assert.are.equal(20, presses(pause({MS = "2000"})))
+    end)
+
+    it("falls back to one second only when the milliseconds are not a number", function()
+      assert.are.equal(10, presses(pause({MS = "soon"})))
+    end)
+
+    it("a pause of 0 ms adds no presses", function()
+      assert.are.equal(0, presses(pause({MS = 0})))
+    end)
+
+    it("leaves the GCD pause and the pause in clicks as they were", function()
+      assert.are.equal(15, presses(pause({MS = "GCD"})))
+      assert.are.equal(15, presses(pause({MS = "~~GCD~~"})))
+      assert.are.equal(4, presses(pause({Clicks = 4})))
+    end)
+  end)
 end)
