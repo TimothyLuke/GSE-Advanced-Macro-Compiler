@@ -8213,7 +8213,11 @@ function GSE.CreateEditor()
             local storedAction = sequence.Versions[version].Actions[keyPath]
             local function inferActionType(targetAction)
                 if not GSE.isEmpty(targetAction.type) then
-                    if targetAction.type == "spell" and GSE.isEmpty(targetAction.spell) then
+                    -- A spell block that never had a spell is drawn as a macro.
+                    -- An empty one ("") is the Spell choice just made on a block
+                    -- with nothing typed yet: it stays a spell block, or Spell
+                    -- could never be picked on an empty block.
+                    if targetAction.type == "spell" and targetAction.spell == nil then
                         return "macro"
                     end
                     return targetAction.type
