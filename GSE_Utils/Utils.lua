@@ -147,7 +147,12 @@ end
 -- protected the write is declined and a repack request is left instead: the
 -- session keeps working from the Library, and the Companion fetches the sealed
 -- blob from gse.tools to put the record straight.
-local function storeMergedSequence(classid, id, sequenceName, reason, sealed)
+-- asFork: a MERGE. Kept the way an edit to protected content is
+-- (GSE.ReplaceSequence): the sealed body stays the base and what the merge
+-- changed is stored beside it as a delta fork, which every load path and the
+-- Editor rebuild it from. Before, the merge lived only in the Library and was
+-- gone the next time the Editor opened the sequence.
+local function storeMergedSequence(classid, id, sequenceName, reason, sealed, asFork)
     local seq = GSE.Library[classid][id]
     -- A REPLACE from a sealed import stores the blob it arrived in. The body
     -- on disk is exactly what was imported, so the envelope still describes
@@ -162,6 +167,9 @@ local function storeMergedSequence(classid, id, sequenceName, reason, sealed)
     if GSE.IsProtectedAtRest(env and env.Body, seq) then
         -- The sealed body stays; the envelope still files and names it.
         if env then GSE.PutSequenceBody(classid, id, sequenceName, env.Body) end
+        if asFork and env and GSE.SeedDeltaFork and GSE.SeedDeltaFork(env.Body, seq, "sequence") then
+            return true
+        end
         GSE.QueueRepack("sequence", classid, sequenceName, seq, reason)
         return false
     end
@@ -235,7 +243,7 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         GSE.Print(string.format(L["Extra Sequence Versions of %s have been added."], sequenceName), GNOME)
         GSE.ComputeSequenceDependencies(GSE.Library[classid][id])
         if GSE.PendingSealedImports then GSE.PendingSealedImports[sequenceName] = nil end
-        storeMergedSequence(classid, id, sequenceName, "merge-needs-repack")
+        storeMergedSequence(classid, id, sequenceName, "merge-needs-repack", nil, true)
     elseif action == "REPLACE" then
         local _, fromClass = GSE.SequenceEnvelope(id)
         if fromClass ~= nil and fromClass ~= classid and GSE.Library[fromClass] then

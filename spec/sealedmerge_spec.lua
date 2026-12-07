@@ -1,0 +1,130 @@
+-- A Merge into a sealed (!GSE3!+) sequence, from the import window or a plugin
+-- pack. GSE never writes sealed content in the clear, so the merge used to
+-- stay in memory only: the sealed body was put back as it was, a repack
+-- request was left for the Companion, and the next time the Editor opened the
+-- sequence it read the sealed body again and the merged versions were gone
+-- (Forever, an SLG Hunter sequence, 2026-12-06).
+--
+-- A merge is now kept the way an edit to sealed content is: the sealed body
+-- stays as the base and what the merge changed is stored beside it as a delta
+-- fork (GSEDeltas), which the Editor and every load path rebuild it from.
+--
+-- Run: busted spec/sealedmerge_spec.lua   /   lua5.1 spec/run51.lua
+describe("a Merge into a sealed sequence", function()
+  local SEALED = "!GSE3!+1SEALEDBLOBSTANDIN"
+  local saved = {}
+  local blobs
+
+  local function version(macro)
+    return {Actions = {{Type = "Action", type = "macro", macro = macro}}}
+  end
+  -- What the sealed blob holds: protected content gse.tools sent, keyed by
+  -- its PlatformID. A fresh copy each time, as a real decode is.
+  local function sealedBody(withPid)
+    return {MetaData = {Name = "FROST", Default = 1, SpecID = 1, noExport = true,
+      PlatformID = withPid ~= false and "pid-frost" or nil}, Versions = {version("/cast Frostbolt")}}
+  end
+  local pidOnBlob
+
+  setup(function()
+    require("../spec/mockGSE")
+    require("../GSE/API/Statics")
+    require("../GSE/API/InitialOptions")
+    require("../GSE/API/StringFunctions")
+    require("../GSE/API/CharacterFunctions")
+    require("../GSE/API/Storage")
+    saved.SeedDeltaFork = GSE.SeedDeltaFork
+    require("../GSE/API/SequenceDelta")
+
+    GSE.ComputeSequenceDependencies = function() end
+    GSE.SnapshotDependentMacros = function() end
+    GSE.SanitizeSequenceEditorMarkup = function() return false end
+    GSE.EnsureSequenceLoaded = function() end
+    if not GSE.SendMessage then GSE.SendMessage = function() end end
+    _G.GetServerTime = _G.GetServerTime or function() return 1700000000 end
+    require("../GSE_Utils/Utils")
+
+    -- The sealed blob decodes to its body; anything else decodes as the mock does.
+    saved.DecodeMessage = GSE.DecodeMessage
+    GSE.DecodeMessage = function(data)
+      if data == SEALED then return true, {"FROST", sealedBody(pidOnBlob)} end
+      return saved.DecodeMessage(data)
+    end
+    -- CBOR and Base64 stand-ins: a delta is kept by a token, as a string.
+    saved.C_EncodingUtil = _G.C_EncodingUtil
+    _G.C_EncodingUtil = {
+      SerializeCBOR = function(t) blobs[#blobs + 1] = t; return "cbor#" .. #blobs end,
+      EncodeBase64 = function(s) return s end,
+      DecodeBase64 = function(s) return s end,
+      DeserializeCBOR = function(s) return blobs[tonumber(s:match("^cbor#(%d+)$"))] end,
+    }
+  end)
+
+  teardown(function()
+    GSE.DecodeMessage = saved.DecodeMessage
+    GSE.SeedDeltaFork = saved.SeedDeltaFork
+    _G.C_EncodingUtil = saved.C_EncodingUtil
+  end)
+
+  before_each(function()
+    blobs = {}
+    pidOnBlob = true
+    _G.GSEStore = nil; GSE.LoadStore()
+    _G.GSERepackQueue = {}
+    _G.GSEDeltas = {}
+    GSE.Library = {[1] = {}}
+    GSE.PendingSealedImports = nil
+    GSE.Print = function() end
+    GSE.PrintDebugMessage = function() end
+  end)
+
+  -- Installed sealed, loaded into the Library as the load path does.
+  local function install()
+    GSE.PutSequenceBody(1, "id-frost", "FROST", SEALED)
+    GSE.Library[1]["id-frost"] = sealedBody(pidOnBlob)
+    return GSE.Library[1]["id-frost"]
+  end
+  local function incoming(macro)
+    return {MetaData = {Name = "FROST", Default = 1, SpecID = 1, noExport = true, PlatformID = "pid-frost"},
+      Versions = {version(macro)}}
+  end
+  -- What the Editor shows when the sequence is clicked: the stored body, with
+  -- its delta fork applied (GSE.GUILoadEditor).
+  local function reopen()
+    local env = GSE.SequenceEnvelope("id-frost", 1)
+    local _, decoded = GSE.DecodeMessage(env.Body)
+    return GSE.ApplyStoredDeltaFork(decoded[2], env.Body) or decoded[2], env.Body
+  end
+  local function macros(sequence)
+    local out = {}
+    for i, v in ipairs(sequence.Versions) do out[i] = v.Actions[1].macro end
+    return out
+  end
+
+  it("keeps the merged versions when the sequence is opened again", function()
+    install()
+    GSE.OOCPerformMergeAction("MERGE", 1, "id-frost", incoming("/cast Ice Lance"))
+    local shown, body = reopen()
+    assert.are.same({"/cast Frostbolt", "/cast Ice Lance"}, macros(shown))
+    assert.are.equal(SEALED, body, "the sealed body is never rewritten")
+    assert.is_nil(_G.GSERepackQueue["sequence:1:FROST"], "nothing left for the Companion")
+  end)
+
+  it("keeps an earlier edit and adds the merge on top of it", function()
+    local stored = install()
+    stored.Versions[1].Actions[1].macro = "/cast Frostbolt(edited)"
+    assert.is_true(GSE.SeedDeltaFork(SEALED, stored, "sequence"))
+    GSE.OOCPerformMergeAction("MERGE", 1, "id-frost", incoming("/cast Ice Lance"))
+    assert.are.same({"/cast Frostbolt(edited)", "/cast Ice Lance"}, macros((reopen())))
+  end)
+
+  it("still asks the Companion when there is no PlatformID to keep a fork by", function()
+    pidOnBlob = false
+    install()
+    local merging = incoming("/cast Ice Lance")
+    merging.MetaData.PlatformID = nil
+    GSE.OOCPerformMergeAction("MERGE", 1, "id-frost", merging)
+    assert.are.equal("merge-needs-repack", _G.GSERepackQueue["sequence:1:FROST"].reason)
+    assert.are.equal(SEALED, (select(2, reopen())))
+  end)
+end)
