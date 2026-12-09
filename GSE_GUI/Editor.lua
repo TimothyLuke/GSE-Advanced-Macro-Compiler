@@ -7093,9 +7093,20 @@ function GSE.CreateEditor()
                     onConfirm = function()
                         local classid = editframe.ClassID or GSE.GetCurrentClassID()
                         if GSE.DiscardDeltaFork(classid, editframe.SequenceID) then
-                            editframe.Sequence = GSE.Library[classid][editframe.SequenceID]
                             editframe.ShowLocalChanges = false
+                            editframe.forkReport = nil
                             GSE.Print(L["Local changes discarded."])
+                            -- Open the author's version the way the tree opens any
+                            -- sequence: a fresh working copy, then the version node.
+                            -- Handing the Editor the Library's own table and redrawing
+                            -- in place errored twice over: that table is not set up
+                            -- for block paths, and the version on screen may have
+                            -- existed only in the local changes (the tree's handler
+                            -- leaves a version that is gone).
+                            GSE.GUILoadEditor(editframe, path:match("([^\001]+)$"))
+                            editframe.ManageTree()
+                            treeContainer:SelectByValue(path .. "\001" .. version)
+                            return
                         end
                         afterForkAction(true)
                     end,
