@@ -5349,6 +5349,17 @@ local function createTreeGroup()
             GSE.GUI.navDetached = false
             GSE.GUI.floatOwner  = nil
         end
+        -- Docked again, the tree goes under its window, the window last, as a
+        -- click does (Editor.lua, SetActiveEditor): it was brought forward last
+        -- while it floated and was dragged, so its edge lay over the in/out
+        -- arrow and took the arrow's click (Larry, 2026-12-05). Next frame,
+        -- once the dock has run and WoW's own bring-forward of the dragged tree.
+        C_Timer.After(0, function()
+            local win = getEditorFrame and getEditorFrame()
+            if not (win and win:IsShown() and navWindow:IsShown()) or navWindow.GSESideDetached then return end
+            if navWindow.Raise then navWindow:Raise() end
+            if win.Raise then win:Raise() end
+        end)
     end
 
     local function detachNavWindow()
