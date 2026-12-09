@@ -398,5 +398,64 @@ function GSE.GetSelectedLoadoutConfigID()
     return selectionID or lastSelected or activeConfigID or nil -- nil happens when you don't have any spec selected, e.g. on a freshly created character
 end
 
+--- The pet's castable spellbook entries, {name, spellID, rank}, sorted by
+--- name. rank is the number in the entry's rank line ("Rank 2" -> 2), nil for
+--- an ability without ranks. Modern clients (Retail, Forever) read
+--- C_SpellBook's Pet bank; Classic Era's C_SpellBook has no
+--- GetSpellBookItemInfo, so it reads the book by type.
+function GSE.GetPetSpells()
+    local list = {}
+    local count = (C_SpellBook and C_SpellBook.HasPetSpells and C_SpellBook.HasPetSpells())
+        or (HasPetSpells and HasPetSpells())
+    local modern = C_SpellBook and C_SpellBook.GetSpellBookItemInfo and Enum and Enum.SpellBookSpellBank
+    local bookType = BOOKTYPE_PET or "pet"
+    for i = 1, count or 0 do
+        local name, spellID, passive, subtext
+        if modern then
+            local info = C_SpellBook.GetSpellBookItemInfo(i, Enum.SpellBookSpellBank.Pet)
+            if info then name, spellID, passive, subtext = info.name, info.spellID, info.isPassive, info.subName end
+        elseif GetSpellBookItemName then
+            name, subtext, spellID = GetSpellBookItemName(i, bookType)
+            passive = IsPassiveSpell and IsPassiveSpell(i, bookType)
+        end
+        if name and spellID and not passive then
+            list[#list + 1] = {name = name, spellID = spellID,
+                rank = type(subtext) == "string" and tonumber(subtext:match("(%d+)")) or nil}
+        end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
+--- A Pet Action's value as typed. A pet ability's name (any case) becomes its
+--- spell ID, as a Spell block stores an ID: "claw" the highest rank in the
+--- pet's book, "claw (rank 1)" that rank's. The second return is true when a
+--- rank was written, which the block keeps in its `Ranks` list (see "Spell
+--- ranks" in translator.lua). A rank the pet does not know falls back to the
+--- highest it does. Anything it cannot resolve is kept as typed.
+function GSE.PetActionValue(value)
+    if type(value) ~= "string" or tonumber(value) then return value end
+    local typed = value:match("^%s*(.-)%s*$")
+    local name, rank = GSE.SplitSpellRank(typed)
+    local wanted = string.lower(name or typed)
+    local best
+    for _, spell in ipairs(GSE.GetPetSpells()) do
+        if string.lower(spell.name) == wanted then
+            if rank and spell.rank == rank then return tostring(spell.spellID), true end
+            if not best or (spell.rank or 0) > (best.rank or 0) then best = spell end
+        end
+    end
+    if rank then
+        -- A rank the pet's book does not list: the client may still know the
+        -- written form. Taken only if it really is that rank.
+        local info = GSE.GetSpellInfo(typed)
+        local rankText = info and info.spellID and GSE.GetSpellRankText(info.spellID)
+        if rankText and tonumber(rankText:match("(%d+)")) == rank then
+            return tostring(info.spellID), true
+        end
+    end
+    return best and tostring(best.spellID) or value
+end
+
 if type(GSE.DebugProfile) == "function" then GSE.DebugProfile("CharacterFunctions") end
 

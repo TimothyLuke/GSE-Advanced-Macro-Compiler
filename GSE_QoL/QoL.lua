@@ -446,19 +446,56 @@ filterIcons = function(f, text)
     return list
 end
 
+--- The Action block's Type, read LIVE from the action table so the menu
+--- reflects the radio buttons as they are now, not as they were when the
+--- block was drawn. Mirrors inferActionType in Editor.lua.
+local function actionTypeOf(action)
+    if type(action) ~= "table" then return "spell" end
+    if action.type and action.type ~= "" then return action.type end
+    if not GSE.isEmpty(action.toy) then return "toy" end
+    if not GSE.isEmpty(action.item) then return "item" end
+    if not GSE.isEmpty(action.pet) then return "pet" end
+    if not GSE.isEmpty(action.spell) then return "spell" end
+    return "macro"
+end
+
+-- The pet bar slot holding a pet spell, by ID or by name (a command such as
+-- Attack sits there as a token naming a global).
+local function petBarSlotOf(spell)
+    if not GetPetActionInfo then return nil end
+    for slot = 1, NUM_PET_ACTION_SLOTS or 10 do
+        local name, _, isToken, _, _, _, spellID = GetPetActionInfo(slot)
+        if isToken then name = _G[name] end
+        if (spellID and spellID == spell.spellID) or (name and name == spell.name) then return slot end
+    end
+end
+
 -- Tab spell list for the Action block (restores the pre-#1914 Patron
 -- feature lost when the Macro Insertion Toolbar moved to GSE_MacroToolbar).
 -- Spell field: pick a spell (stores via the field's own handlers) or a
 -- variable. Macro commands box: insert the spell name / variable at the
 -- cursor; the box's OnTextChanged owns storage, nothing else is written.
-GSE.OnEditorSpellTab = function(widget, menuOwner, apply)
+GSE.OnEditorSpellTab = function(widget, menuOwner, apply, action)
     local editBox = widget and (widget.editBox or widget.editbox)
     if not editBox then return end
     editBox:SetScript("OnTabPressed", function()
         MenuUtil.CreateContextMenu(editBox, function(ownerRegion, rootDescription)
-            rootDescription:CreateTitle(L["Insert Spell"])
-            for _, v in ipairs(getPlayerSpells()) do
-                rootDescription:CreateButton(v, function() apply(v) end)
+            if actionTypeOf(action) == "pet" then
+                -- The pet's spellbook, every ability by name: the field
+                -- stores its spell ID (GSE.PetActionValue), which the compiler
+                -- casts by name, on the pet bar or not. One on the bar says
+                -- which slot, "Claw (Slot#4)" (Larry, 2026-12-06).
+                rootDescription:CreateTitle(L["Pet Ability"])
+                for _, spell in ipairs(GSE.GetPetSpells()) do
+                    local slot = petBarSlotOf(spell)
+                    local label = slot and (spell.name .. " (Slot#" .. slot .. ")") or spell.name
+                    rootDescription:CreateButton(label, function() apply(spell.name) end)
+                end
+            else
+                rootDescription:CreateTitle(L["Insert Spell"])
+                for _, v in ipairs(getPlayerSpells()) do
+                    rootDescription:CreateButton(v, function() apply(v) end)
+                end
             end
             rootDescription:CreateTitle(L["Insert GSE Variable"])
             for k, _ in pairs(GSE.Store("variable")) do
@@ -501,19 +538,6 @@ local TAB_UNITS = {
 -- No "none" entry: a one-item flyout is clutter and the Clear action below
 -- already empties the field. An empty field means no unit attribute at all,
 -- which is what "none" was standing in for.
-
---- The Action block's Type, read LIVE from the action table so the menu
---- reflects the radio buttons as they are now, not as they were when the
---- block was drawn. Mirrors inferActionType in Editor.lua.
-local function actionTypeOf(action)
-    if type(action) ~= "table" then return "spell" end
-    if action.type and action.type ~= "" then return action.type end
-    if not GSE.isEmpty(action.toy) then return "toy" end
-    if not GSE.isEmpty(action.item) then return "item" end
-    if not GSE.isEmpty(action.pet) then return "pet" end
-    if not GSE.isEmpty(action.spell) then return "spell" end
-    return "macro"
-end
 
 -- Tab menu for the Action block's Unit Name field (Patron). Sibling of
 -- GSE.OnEditorSpellTab: same signature plus the action, same contract --

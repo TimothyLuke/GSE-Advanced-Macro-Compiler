@@ -1525,9 +1525,13 @@ local function getActionAutoIcon(action)
         end
     elseif actionType == "pet" then
         -- The pet bar slot's own icon; a token slot (Attack, Follow...) names
-        -- a global holding its texture, as Blizzard's pet bar reads it.
+        -- a global holding its texture, as Blizzard's pet bar reads it. Past
+        -- the bar's slots the number is a pet spell's ID.
         local slot = tonumber(action.action)
-        if slot and GetPetActionInfo then
+        if slot and slot > (NUM_PET_ACTION_SLOTS or 10) then
+            local si = GSE.GetSpellInfo(slot)
+            return notQuestionMark(si and si.iconID)
+        elseif slot and GetPetActionInfo then
             local _, texture, isToken = GetPetActionInfo(slot)
             if isToken then texture = _G[texture] end
             return notQuestionMark(texture)
@@ -8271,6 +8275,20 @@ function GSE.CreateEditor()
             elseif action.action then
                 spellEditBox:SetLabel(L["Pet Ability"])
                 spelltext = action.action
+                -- A pet spell's ID shows as its name, as a Spell block's does;
+                -- 1-10 is a pet bar slot and shows as the number.
+                local petSpellID = tonumber(action.action)
+                if petSpellID and petSpellID > (NUM_PET_ACTION_SLOTS or 10) then
+                    local si = GSE.GetSpellInfo(petSpellID)
+                    if si and si.name then
+                        spelltext = si.name
+                        -- Written with a rank: shown with it, "Claw(Rank 1)".
+                        for _, entry in ipairs(type(action.Ranks) == "table" and action.Ranks or {}) do
+                            local rankText = tonumber(entry) == petSpellID and GSE.GetSpellRankText(petSpellID)
+                            if rankText then spelltext = si.name .. "(" .. rankText .. ")" end
+                        end
+                    end
+                end
             else
                 spellEditBox:SetLabel(L["Spell"])
                 local translatedSpell = GSE.WithSpellRanks(action.Ranks, GSE.GetSpellId, action.spell, Statics.TranslatorMode.Current)
@@ -8303,7 +8321,9 @@ function GSE.CreateEditor()
                     end
                     value = DecodeEditorText(value)
                     if sequence.Versions[version].Actions[keyPath].type == "pet" then
-                        sequence.Versions[version].Actions[keyPath].action = value
+                        local petValue, petRanked = GSE.PetActionValue(value)
+                        sequence.Versions[version].Actions[keyPath].action = petValue
+                        sequence.Versions[version].Actions[keyPath].Ranks = petRanked and {tonumber(petValue)} or nil
                         sequence.Versions[version].Actions[keyPath].spell = nil
                         sequence.Versions[version].Actions[keyPath].macro = nil
                         sequence.Versions[version].Actions[keyPath].item = nil
@@ -8527,7 +8547,7 @@ function GSE.CreateEditor()
             if GSE.OnEditorSpellTab then
                 GSE.OnEditorSpellTab(spellEditBox, frame, function(value)
                     spellEditBox:SetText(value)
-                end)
+                end, action)
             end
             if GSE.OnEditorMacroBlockTab then
                 GSE.OnEditorMacroBlockTab(macroEditBox, frame)

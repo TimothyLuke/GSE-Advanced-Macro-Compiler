@@ -4396,6 +4396,36 @@ local function buildAction(action, metaData, blockPath)
                 end
             end
         end
+        if spelllist.type == "pet" and type(spelllist.action) == "string" then
+            -- Text, not a slot: a name typed with no pet out, or a rank the pet
+            -- does not know. CastPetAction takes only a slot number, so look
+            -- the name up now, and failing that cast it by its name.
+            local id, ranked = GSE.PetActionValue(spelllist.action)
+            if ranked then
+                spelllist.type, spelllist.spell, spelllist.action = "spell", tonumber(id), nil
+            elseif tonumber(id) then
+                spelllist.action = tonumber(id)
+            else
+                local text = id:match("^%s*(.-)%s*$")
+                spelllist.type, spelllist.spell, spelllist.action =
+                    "spell", (GSE.SplitSpellRank(text)) or text, nil
+            end
+        end
+        if spelllist.type == "pet" and type(spelllist.action) == "number"
+            and spelllist.action > (NUM_PET_ACTION_SLOTS or 10) then
+            -- Past the pet bar's slots it is a pet spell's ID, not a slot. It
+            -- casts by this client's name for it, as a macro block's ID does
+            -- (/cast Claw), so WoW picks the pet's highest rank, on the bar or
+            -- not. Written with a rank (the block's `Ranks` holds the ID), or
+            -- with no name for it yet, it casts as that exact ID.
+            local ranked = false
+            for _, entry in ipairs(type(action.Ranks) == "table" and action.Ranks or {}) do
+                if tonumber(entry) == spelllist.action then ranked = true end
+            end
+            local info = not ranked and GSE.GetSpellInfo(spelllist.action)
+            spelllist.type, spelllist.spell, spelllist.action =
+                "spell", (info and info.name) or spelllist.action, nil
+        end
         if blockPath then
             spelllist.blockPath = blockPath
         end
