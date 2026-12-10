@@ -3775,17 +3775,12 @@ local SKIPPED_ICON_COMMANDS = {
     stopmacro = true, cancelaura = true, cancelform = true, petautocastoff = true, petautocaston = true,
 }
 
--- A condition on the stance, form or stealth the character is in.
 local function isStanceCondition(test)
     test = test:gsub("^no", "")
     return test == "stealth" or test:match("^stance%f[%A]") ~= nil or test:match("^form%f[%A]") ~= nil
-        or test:match("^bonusbar%f[%A]") ~= nil
+        or test:match("^bonusbar%f[%A]") ~= nil or test:match("^pet%f[%A]") ~= nil
 end
 
--- Whether a clause is for a stance, form or stealth the character is not in:
--- every [..] group of it asks for one, and none of them has it. Asked of
--- WoW's own parser, with the group's other conditions (combat, a target, a
--- modifier) left out.
 local function offStance(clause)
     local groups = 0
     for group in string.gmatch(clause, "%[([^%]]*)%]") do

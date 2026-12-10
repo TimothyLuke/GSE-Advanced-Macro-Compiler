@@ -264,6 +264,48 @@ describe("Sequence step icon", function()
     assert.are.equal(106, icon("/cast [stealth] Barbed Shot; [combat] Kill Command", "/cast Exhilaration"))
   end)
 
+  it("passes over a line for when the pet is out, or isn't (SOL, 2026-12-07)", function()
+    start()
+    knows("Barbed Shot", "Kill Command", "Spirit Mend")
+    local petOut = true
+    _G.SecureCmdOptionParse = function(options)
+      local conditions, rest = options:match("^%s*%[([^%]]*)%]%s*(.*)$")
+      if not conditions then return options end
+      local holds = { pet = petOut, nopet = not petOut, nomod = true, ["mod:ctrl"] = false, ["mod:alt"] = false }
+      for condition in conditions:gmatch("[^,]+") do
+        if holds[condition] == false then return nil end
+      end
+      return rest
+    end
+    -- WoW Forever Beast Mastery: a next-swing attack for when the mob is on
+    -- you (no pet out) sits above the shot line, so a failed shot can't stop it.
+    local block = { "/cast [mod:ctrl] Spirit Mend; [mod:alt] Kill Command", "/cast [nomod,nopet] Barbed Shot",
+      "/castsequence [nomod] reset=target Kill Command, Kill Command" }
+    local unpack_ = unpack or table.unpack
+    assert.are.equal(106, icon(unpack_(block)), "pet out: the shot, not the no-pet line")
+    petOut = false
+    assert.are.equal(105, icon(unpack_(block)), "no pet: the no-pet line")
+    -- And the other way round: a line for when the pet is out.
+    petOut = true
+    assert.are.equal(105, icon("/cast [pet] Barbed Shot", "/cast Kill Command"))
+    petOut = false
+    assert.are.equal(106, icon("/cast [pet] Barbed Shot", "/cast Kill Command"))
+    -- Alone, it is still the block's icon.
+    petOut = true
+    assert.are.equal(105, icon("/cast [nopet] Barbed Shot"))
+  end)
+
+  it("looks at the icons again as the pet comes or goes", function()
+    local fh = assert(io.open("GSE/API/Events.lua", "r"))
+    local events = fh:read("*a"):gsub("\r\n", "\n")
+    fh:close()
+    assert.truthy(events:find('GSE:RegisterEvent("UNIT_PET")', 1, true), "UNIT_PET not registered")
+    local s = assert(events:find("function GSE:UNIT_PET(", 1, true), "no UNIT_PET handler")
+    local body = events:sub(s, assert(events:find("\nend\n", s, true)))
+    assert.truthy(body:find('"player"', 1, true), "only the player's own pet")
+    assert.truthy(body:find("stanceChanged()", 1, true))
+  end)
+
   it("looks at the icons again as a stance, form or stealth changes", function()
     local fh = assert(io.open("GSE/API/Events.lua", "r"))
     local events = fh:read("*a"):gsub("\r\n", "\n")

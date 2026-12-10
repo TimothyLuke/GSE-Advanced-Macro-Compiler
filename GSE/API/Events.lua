@@ -3248,6 +3248,12 @@ end
 GSE.UPDATE_STEALTH = stanceChanged
 GSE.UPDATE_SHAPESHIFT_FORM = stanceChanged
 
+function GSE:UNIT_PET(_, unit)
+    if unit == "player" then
+        stanceChanged()
+    end
+end
+
 -- A /castsequence line moves on when its spell goes off, and back to the
 -- start on a new target or out of combat, with no new step: its icon follows
 -- (GSE.GetMacroTextIconInfo), as it does a new block (Larry, 2026-11-25).
@@ -3519,6 +3525,7 @@ GSE:RegisterEvent("CINEMATIC_STOP")
 GSE:RegisterEvent("MODIFIER_STATE_CHANGED")
 GSE:RegisterEvent("UPDATE_STEALTH")
 GSE:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
+GSE:RegisterEvent("UNIT_PET")
 
 if GSE.GameMode > 8 then
     GSE:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
