@@ -1288,6 +1288,14 @@ end
 -- Visual only, so it works in combat.
 local PRESS_FLASH_SECONDS = 0.1
 local pressFlashHooked = setmetatable({}, {__mode = "k"})
+local function flashPushed(button)
+    local pushed = button:GetPushedTexture()
+    if not pushed then return end
+    pushed:Show()
+    C_Timer.After(PRESS_FLASH_SECONDS, function()
+        if button:GetButtonState() == "NORMAL" then pushed:Hide() end
+    end)
+end
 local function hookPressFlash(button)
     if not (button and button.GetPushedTexture and button.SetButtonState and not pressFlashHooked[button]) then return end
     pressFlashHooked[button] = true
@@ -1297,15 +1305,19 @@ local function hookPressFlash(button)
         if state == "PUSHED" then
             pushedAt = GetTime()
         elseif state == "NORMAL" and pushedAt and GetTime() - pushedAt < 0.02 then
-            local pushed = self:GetPushedTexture()
-            if pushed then
-                pushed:Show()
-                C_Timer.After(PRESS_FLASH_SECONDS, function()
-                    if self:GetButtonState() == "NORMAL" then pushed:Hide() end
-                end)
-            end
+            flashPushed(self)
         end
     end)
+end
+
+local function pressFlashKey(button, down)
+    if not (button and button.GetPushedTexture) then return end
+    if down then
+        local pushed = button:GetPushedTexture()
+        if pushed then pushed:Show() end
+    else
+        flashPushed(button)
+    end
 end
 
 -- Puts DaylightUI's filled look on a button running a sequence; set once its
@@ -1793,8 +1805,6 @@ local GSE_EABBindOwner = CreateFrame("Frame", "GSE_EABBindOwner", UIParent)
 -- The buttons whose keys are routed this way (name -> where the button keeps
 -- its binding command: true for the commandName attribute, Dominos'; false
 -- for the commandName field, EllesmereUI's and DaylightUI's; the command
--- itself for Blizzard's own bars), and the keys now routed (key -> button
--- name).
 local routedButtons, routedKeys = {}, {}
 
 -- Blizzard's own bars bind by command, by bar and button: ACTIONBUTTON2 is
@@ -1828,18 +1838,40 @@ local function routedCommand(Button)
     return button.commandName
 end
 
+local function keyProxy(Button)
+    local name = "GSEKeyProxy" .. Button
+    local proxy = _G[name]
+    if not proxy then
+        proxy = CreateFrame("Button", name, nil, "SecureActionButtonTemplate")
+        proxy:RegisterForClicks("AnyUp", "AnyDown")
+        proxy:SetAttribute("type", "click")
+        -- The pushed art WoW's binding command would have shown.
+        proxy:HookScript("OnClick", function(self, _, down)
+            pressFlashKey(self:GetAttribute("clickbutton"), down)
+        end)
+    end
+    proxy:SetAttribute("clickbutton", _G[Button])
+    return name
+end
+
+-- What Button's keys click: its key proxy for one of Blizzard's bars (a
+-- command kept as a string), else the button itself.
+local function clickTarget(Button)
+    if type(routedButtons[Button]) == "string" then return keyProxy(Button) end
+    return Button
+end
+
 -- Route Button's keys, as they are bound now, through the button frame.
 -- from: true for a command kept in the commandName attribute, a string for
--- the command itself, else the commandName field. Returns false for a button
--- with no binding command.
 local function routeButtonKeys(Button, from)
     routedButtons[Button] = type(from) == "string" and from or (from and true or false)
     local cmd = routedCommand(Button)
     if not cmd then return false end
+    local target = clickTarget(Button)
     local k1, k2 = GetBindingKey(cmd)
     for _, key in ipairs({ k1, k2 }) do
-        SetOverrideBindingClick(GSE_EABBindOwner, true, key, Button)
-        routedKeys[key] = Button
+        SetOverrideBindingClick(GSE_EABBindOwner, true, key, target)
+        routedKeys[key] = target
     end
     return true
 end
@@ -1858,11 +1890,12 @@ local function rerouteButtonKeys()
         local cmd = routedCommand(Button)
         if cmd then
             local k1, k2 = GetBindingKey(cmd)
-            for _, key in ipairs({ k1, k2 }) do wanted[key] = Button end
+            local target = clickTarget(Button)
+            for _, key in ipairs({ k1, k2 }) do wanted[key] = target end
         end
     end
-    for key, Button in pairs(wanted) do
-        if routedKeys[key] ~= Button then moved = true end
+    for key, target in pairs(wanted) do
+        if routedKeys[key] ~= target then moved = true end
     end
     for key in pairs(routedKeys) do
         if not wanted[key] then moved = true end
@@ -1870,9 +1903,9 @@ local function rerouteButtonKeys()
     if not moved then return end
     ClearOverrideBindings(GSE_EABBindOwner)
     routedKeys = {}
-    for key, Button in pairs(wanted) do
-        SetOverrideBindingClick(GSE_EABBindOwner, true, key, Button)
-        routedKeys[key] = Button
+    for key, target in pairs(wanted) do
+        SetOverrideBindingClick(GSE_EABBindOwner, true, key, target)
+        routedKeys[key] = target
     end
 end
 GSE_EABBindOwner:RegisterEvent("UPDATE_BINDINGS")

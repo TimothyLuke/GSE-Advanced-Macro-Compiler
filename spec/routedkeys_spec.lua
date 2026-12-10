@@ -22,7 +22,7 @@ describe("keys routed through a bar addon's button", function()
     local s = assert(events:find('local GSE_EABBindOwner = CreateFrame("Frame", "GSE_EABBindOwner", UIParent)', 1, true))
     local e = assert(events:find("-- pinnedStates:", s, true))
     local code = events:sub(s, e - 1) .. "\nreturn routeButtonKeys, GSE_EABBindOwner, blizzardBarCommand"
-    local w = { keys = {}, routes = {}, sets = 0, clears = 0, combat = false, timers = {}, buttons = {} }
+    local w = { keys = {}, routes = {}, sets = 0, clears = 0, combat = false, timers = {}, buttons = {}, flashes = {} }
     local owner
     local function fire()
       if owner and owner.events.UPDATE_BINDINGS and owner.onEvent then owner.onEvent(owner, "UPDATE_BINDINGS") end
@@ -31,11 +31,25 @@ describe("keys routed through a bar addon's button", function()
       ipairs = ipairs, pairs = pairs, next = next, type = type, string = string,
       _G = w.buttons,
       UIParent = {},
-      CreateFrame = function()
-        owner = { events = {} }
-        function owner:RegisterEvent(name) self.events[name] = true end
-        function owner:SetScript(_, fn) self.onEvent = fn end
-        return owner
+      CreateFrame = function(kind, name, parent, template)
+        if name == "GSE_EABBindOwner" then
+          owner = { events = {} }
+          function owner:RegisterEvent(event) self.events[event] = true end
+          function owner:SetScript(_, fn) self.onEvent = fn end
+          return owner
+        end
+        -- A key proxy.
+        local f = { kind = kind, name = name, parent = parent, template = template, attrs = {}, hooks = {} }
+        function f:RegisterForClicks(...) self.clicks = { ... } end
+        function f:SetAttribute(k, v) self.attrs[k] = v end
+        function f:GetAttribute(k) return self.attrs[k] end
+        function f:HookScript(script, fn) self.hooks[script] = fn end
+        w.proxies = (w.proxies or 0) + 1
+        w.buttons[name] = f
+        return f
+      end,
+      pressFlashKey = function(button, down)
+        w.flashes[#w.flashes + 1] = { button = button, down = down }
       end,
       InCombatLockdown = function() return w.combat end,
       GetBindingKey = function(cmd)
@@ -171,19 +185,59 @@ describe("keys routed through a bar addon's button", function()
     assert.is_nil(w.command("GSEActionBar"))
   end)
 
-  it("routes a Blizzard button's keys by its command, and follows them", function()
+  it("routes a Blizzard button's keys by its command, through its key proxy, and follows them", function()
     local w = world()
     w.buttons.ActionButton2 = { GetAttribute = function() return nil end }
     w.keys.ACTIONBUTTON2 = { "2" }
     assert.is_true(w.route("ActionButton2", w.command("ActionButton2")))
     w.frames()
-    assert.are.same({ ["2"] = "ActionButton2" }, w.routes)
+    assert.are.same({ ["2"] = "GSEKeyProxyActionButton2" }, w.routes)
     w.bind("ACTIONBUTTON2", "F", "SHIFT-2")
     w.frames()
-    assert.are.same({ F = "ActionButton2", ["SHIFT-2"] = "ActionButton2" }, w.routes)
+    assert.are.same({ F = "GSEKeyProxyActionButton2", ["SHIFT-2"] = "GSEKeyProxyActionButton2" }, w.routes)
     w.bind("ACTIONBUTTON2")
     w.frames()
     assert.are.same({}, w.routes)
+    assert.are.equal(1, w.proxies, "one proxy per button, reused")
+  end)
+
+  -- #2326: a key routed straight to a Blizzard bar button as a click cast on
+  -- key-up, since those buttons act on a click's release. The proxy acts on
+  -- the edge Cast on Key Down names and hands the bar button one click.
+  it("gives a Blizzard button a key proxy that follows Cast on Key Down", function()
+    local w = world()
+    w.buttons.ActionButton2 = { GetAttribute = function() return nil end }
+    w.keys.ACTIONBUTTON2 = { "2" }
+    w.route("ActionButton2", w.command("ActionButton2"))
+    local proxy = w.buttons.GSEKeyProxyActionButton2
+    assert.are.equal("Button", proxy.kind)
+    assert.are.equal("SecureActionButtonTemplate", proxy.template)
+    assert.are.same({ "AnyUp", "AnyDown" }, proxy.clicks, "both edges")
+    assert.is_nil(proxy.attrs.useOnKeyDown, "the edge Cast on Key Down names")
+    assert.are.equal("click", proxy.attrs.type)
+    assert.are.equal(w.buttons.ActionButton2, proxy.attrs.clickbutton)
+  end)
+
+  it("shows the bar button pressed while the proxy's key is down", function()
+    local w = world()
+    w.buttons.ActionButton2 = { GetAttribute = function() return nil end }
+    w.route("ActionButton2", w.command("ActionButton2"))
+    local proxy = w.buttons.GSEKeyProxyActionButton2
+    proxy.hooks.OnClick(proxy, "LeftButton", true)
+    proxy.hooks.OnClick(proxy, "LeftButton", false)
+    assert.are.same({
+      { button = w.buttons.ActionButton2, down = true },
+      { button = w.buttons.ActionButton2, down = false },
+    }, w.flashes)
+  end)
+
+  it("leaves a bar addon's button keys on the button itself", function()
+    local w = world()
+    ellesmere(w, "EABButton1", "ACTIONBUTTON1")
+    w.keys.ACTIONBUTTON1 = { "1" }
+    w.route("EABButton1")
+    assert.are.same({ ["1"] = "EABButton1" }, w.routes)
+    assert.is_nil(w.proxies)
   end)
 
   it("routes them only for a button with a stance, form or stealth row", function()

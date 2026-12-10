@@ -285,29 +285,6 @@ if not SaveBindings then
     end
 end
 
---- This function clears the Shift+n and CTRL+x keybindings.
-function GSE.ClearCommonKeyBinds()
-    local combinators = {"SHIFT", "CTRL", "ALT"}
-    local defaultbuttons = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="}
-    for _, p in ipairs(combinators) do
-        for _, v in ipairs(defaultbuttons) do
-            SetBinding(p .. "-" .. v)
-            --@debug@
-            GSE.PrintDebugMessage("Cleared KeyCombination " .. p .. v)
-            --@end-debug@
-        end
-        SetBinding(p)
-    end
-    -- GSE_C is SavedVariablesPerCharacter, so it needs no character key. This
-    -- used to write KeyBindings["Char-Realm"][spec] -- the nesting update
-    -- 3201 removed -- while every reader looks at KeyBindings[spec].
-    GSE_C["KeyBindings"] = {}
-    GSE_C["KeyBindings"][GSE.CurrentSpecKey()] = {}
-    -- Save for this character
-    SaveBindings(2)
-    GSE.Print("Common Keybinding combinations cleared for this character.")
-end
-
 --- Is the GSE Action Bar turned on (GSE's options)? It is off until the
 --- player turns it on, or GSE does to move keybinds (Events.lua), and off
 --- whatever the setting where the module is not there (GSE.ActionBarInstalled).
