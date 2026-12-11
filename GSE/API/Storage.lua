@@ -3226,6 +3226,20 @@ function GSE.UpdateSequence(id, sequence)
     GSE.EnqueueOOC(vals)
 end
 
+-- Whether a compiled sequence still holds a clause somewhere in its steps
+-- (GSE.MacroOptionErrors).
+local function compiledHolds(compiled, clause)
+    if type(clause) ~= "string" or clause == "" then return false end
+    for _, step in ipairs(compiled or {}) do
+        if type(step) == "table" then
+            for _, value in pairs(step) do
+                if type(value) == "string" and value:find(clause, 1, true) then return true end
+            end
+        end
+    end
+    return false
+end
+
 --- This function updates the button for an existing sequence.  It is called from the OOC queue
 function GSE.OOCUpdateSequence(id, sequence)
     if GSE.isEmpty(sequence) then
@@ -3271,12 +3285,27 @@ function GSE.OOCUpdateSequence(id, sequence)
             "MACRO ERROR"
         )
     end
+    -- WoW reports a condition it does not know once a session (measured on
+    -- Forever: the next compile, two seconds on, heard nothing), so a quiet
+    -- compile has not fixed it. The mark stays while a line still holds the
+    -- clause WoW was reading.
+    local macroError = GSE.MacroOptionErrors[name]
+    if macroError and not compiledHolds(compiledTemplate, macroError.clause) then
+        GSE.MacroOptionErrors[name] = nil
+    end
     local firstCompile = _G[name] == nil
     GSE.CreateGSE3Button(compiledTemplate, name, combatReset, label)
     -- Put on an action button before this, its first compile, the sequence had
     -- no button for the action button to click.
     if firstCompile and _G[name] and GSE.ArmOverridesFor then
         GSE.ArmOverridesFor(name)
+    end
+    -- The line fixed (or newly wrong): its yellow in every open Editor's tree
+    -- goes (or comes) now, not when the tree is next drawn.
+    if (macroError ~= nil) ~= (GSE.MacroOptionErrors[name] ~= nil) then
+        for _, editframe in ipairs(GSE.GUI and GSE.GUI.editors or {}) do
+            if editframe.ManageTree and editframe.frame and editframe.frame:IsShown() then editframe.ManageTree() end
+        end
     end
     if GSE.RefreshActionBarOverrideIcons then
         GSE.RefreshActionBarOverrideIcons(name, false)
@@ -4061,6 +4090,27 @@ local function GetDebuggerTraceSpell(action, foundSpell)
     return nil
 end
 
+--- Sequences whose lines hold a condition WoW does not know, by button name
+--- (the sequence's id): { version = the version being run, text = WoW's
+--- message }. Found while a button's icon is worked out, which reads each
+--- line through WoW's own parser (GSE.SafeSecureCmdOptionParse). The Editor's
+--- tree shows them yellow, so a user can find where the chat message came
+--- from, until what is compiled no longer holds the clause WoW was reading
+--- (`clause`; GSE.OOCUpdateSequence).
+GSE.MacroOptionErrors = GSE.MacroOptionErrors or {}
+
+-- The sequence whose icon is being worked out, while it is (GSE.UpdateIcon).
+local checkingSequence
+
+function GSE.NoteMacroOptionError(text, clause)
+    if not checkingSequence or GSE.MacroOptionErrors[checkingSequence] then return end
+    GSE.MacroOptionErrors[checkingSequence] = {
+        version = GSE.GetActiveSequenceVersion(checkingSequence),
+        text = text,
+        clause = clause,
+    }
+end
+
 function GSE.UpdateIcon(self, reseticon)
     local step = self:GetAttribute("step") or 1
     local iteration = self:GetAttribute("iteration") or 1
@@ -4090,7 +4140,10 @@ function GSE.UpdateIcon(self, reseticon)
     -- Capture all three returns inside the existence guard instead.
     local spellinfo, foundSpell, action
     if GSE.GetCurrentButtonIconInfo then
+        local outer = checkingSequence
+        checkingSequence = gsebutton
         spellinfo, foundSpell, action = GSE.GetCurrentButtonIconInfo(self, reseticon)
+        checkingSequence = outer
     end
     if not action and executionAction then
         action = executionAction

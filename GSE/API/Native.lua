@@ -38,6 +38,23 @@ local function getPreviewMacroOptionCandidate(options)
     end
 end
 
+-- WoW reports a condition it does not know ("Unknown macro option: X") as a
+-- chat system message sent while SecureCmdOptionParse runs (measured on
+-- Forever: CHAT_MSG_SYSTEM inside the call). Kept here so the check that set
+-- it off can say which sequence it was reading (GSE.NoteMacroOptionError).
+local unknownOptionPrefix = type(ERR_UNKNOWN_MACRO_OPTION_S) == "string"
+    and ERR_UNKNOWN_MACRO_OPTION_S:match("^(.-)%%s") or "Unknown macro option:"
+local parsing, caughtOption = false, nil
+if CreateFrame then
+    local watcher = CreateFrame("Frame")
+    watcher:RegisterEvent("CHAT_MSG_SYSTEM")
+    watcher:SetScript("OnEvent", function(_, _, text)
+        if not parsing or type(text) ~= "string" then return end
+        if _G.issecretvalue and _G.issecretvalue(text) then return end
+        if text:find(unknownOptionPrefix, 1, true) then caughtOption = text end
+    end)
+end
+
 --- Safely call SecureCmdOptionParse, optionally suppressing the UI error
 --- message frame's "Unknown macro option:" output during the parse.
 --- When suppressUIErrors is set we route through a non-secure preview
@@ -49,7 +66,11 @@ function GSE.SafeSecureCmdOptionParse(options, suppressUIErrors)
         return getPreviewMacroOptionCandidate(options)
     end
     if not suppressUIErrors then
+        parsing, caughtOption = true, nil
         local ok, result, target = pcall(SecureCmdOptionParse, options)
+        parsing = false
+        if caughtOption and GSE.NoteMacroOptionError then GSE.NoteMacroOptionError(caughtOption, options) end
+        caughtOption = nil
         if ok then return result, target end
         return nil
     end
