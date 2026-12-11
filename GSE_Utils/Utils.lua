@@ -2521,6 +2521,12 @@ do
     local function gseEmptyButtonHandler(self, mousebutton, down)
         -- On unless turned off.
         if GSEOptions.actionBarOverridePopup == false then return end
+        -- Off in the gamepad UI. There, Blizzard's gamepad focus code takes
+        -- in any menu an addon opens and is tainted by it: once the menu
+        -- closes, SetPreferredGamepadInteractTarget is blocked, and keeps
+        -- being blocked (WoW Forever, 2026-12-11; a menu from a bare test
+        -- addon does the same). Back on once Blizzard fixes it.
+        if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then return end
         if InCombatLockdown() then return end
         if mousebutton ~= "RightButton" then return end
         -- One right-click, one menu: OnClick and OnMouseUp both lead here

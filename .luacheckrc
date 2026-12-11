@@ -560,6 +560,7 @@ globals = {
     "PlayerSpellsFrame",
     "C_SpellBook",
     "MenuUtil",
+    "InputUtil",
     "EnumerateFrames",
     "C_InputInterfaceStyle",
     "UISpecialFrames",
