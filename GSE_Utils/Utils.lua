@@ -2521,12 +2521,6 @@ do
     local function gseEmptyButtonHandler(self, mousebutton, down)
         -- On unless turned off.
         if GSEOptions.actionBarOverridePopup == false then return end
-        -- Off in the gamepad UI. There, Blizzard's gamepad focus code takes
-        -- in any menu an addon opens and is tainted by it: once the menu
-        -- closes, SetPreferredGamepadInteractTarget is blocked, and keeps
-        -- being blocked (WoW Forever, 2026-12-11; a menu from a bare test
-        -- addon does the same). Back on once Blizzard fixes it.
-        if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then return end
         if InCombatLockdown() then return end
         if mousebutton ~= "RightButton" then return end
         -- One right-click, one menu: OnClick and OnMouseUp both lead here
@@ -2556,6 +2550,16 @@ do
         -- the attribute holds the row put on last, another stance's perhaps.
         if existingSequence and GSE.ButtonOverrideSequence then
             existingSequence = GSE.ButtonOverrideSequence(self:GetName())
+        end
+        -- The assign menu is off in the gamepad UI. There, opening it on an
+        -- empty button taints Blizzard's gamepad focus code: once it closes,
+        -- SetPreferredGamepadInteractTarget is blocked, and keeps being
+        -- blocked (WoW Forever, 2026-12-11). The menu on a button showing a
+        -- sequence (Clear Override) does not, and stays. Back on once
+        -- Blizzard fixes it.
+        if not existingSequence and InputUtil and InputUtil.IsGamepadUIEnabled
+            and InputUtil.IsGamepadUIEnabled() then
+            return
         end
         -- A GSE Action Bar button holding a spell, item or macro is not empty.
         if self.gseActionBarButton and GSE.ActionBarButtonHasAction and GSE.ActionBarButtonHasAction(self) then
