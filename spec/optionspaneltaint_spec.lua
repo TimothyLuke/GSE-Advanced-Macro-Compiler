@@ -19,7 +19,7 @@ local function readCode(path)
 end
 
 describe("opening the Options window", function()
-  local code = readCode("GSE_Options/Options.lua")
+  local code = readCode("GSE/Options/Options.lua")
 
   it("goes through Settings.OpenToCategory", function()
     assert.is_truthy(code:find("Settings.OpenToCategory", 1, true))

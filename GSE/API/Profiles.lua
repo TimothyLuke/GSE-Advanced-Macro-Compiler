@@ -5,21 +5,21 @@ local _, GSE = ...
 -- What a class's spec is set up with, shared by every character of that class
 -- on any realm or faction:
 --
---   GSEStore.profile[classID][spec] = {
+--   GSE.GSEStore.profile[classID][spec] = {
 --       KeyBindings    = { [physicalKey] = sequenceId },
 --       ActionBarBinds = { [buttonKey]   = { Bind, State, Sequence } },
 --       Settings       = { [name] = value },          -- see SETTINGS
 --   }
 --
 --
--- What stays on the character (GSE_C): anything keyed by a talent loadout --
+-- What stays on the character (GSE.GSE_C): anything keyed by a talent loadout --
 -- its config id belongs to that character -- and, per spec, whether it has
 -- opted out of the shared profile (ProfileOptOut[specKey]) to keep its own
 -- binds and overrides. An opted-out character's binds live where they always
--- did (GSE_C.KeyBindings[specKey], GSE_C.ActionBarBinds.Specialisations);
+-- did (GSE.GSE_C.KeyBindings[specKey], GSE.GSE_C.ActionBarBinds.Specialisations);
 -- settings still come from the profile.
 
--- The settings a profile carries. Everything else in GSEOptions is account-wide.
+-- The settings a profile carries. Everything else in GSE.GSEOptions is account-wide.
 local SETTINGS = {
     msClickRate = true, resetOOC = true,
     MacroResetModifiers = true, ShiftPause = true, CtrlPause = true, AltPause = true,
@@ -160,9 +160,9 @@ function GSE.SpecIDForKey(specKey)
 end
 
 local function profiles()
-    if type(GSEStore) ~= "table" or GSEStore.v == nil then GSE.LoadStore() end
-    if type(GSEStore.profile) ~= "table" then GSEStore.profile = {} end
-    return GSEStore.profile
+    if type(GSE.GSEStore) ~= "table" or GSE.GSEStore.v == nil then GSE.LoadStore() end
+    if type(GSE.GSEStore.profile) ~= "table" then GSE.GSEStore.profile = {} end
+    return GSE.GSEStore.profile
 end
 
 --- The shared profile for one of the current character's specs (nil: the
@@ -189,15 +189,15 @@ end
 --- Does this character use the shared profile for a spec (it has not opted out)?
 function GSE.UsesSharedProfile(specKey)
     specKey = tostring(specKey or GSE.CurrentSpecKey())
-    return not (type(GSE_C) == "table" and type(GSE_C.ProfileOptOut) == "table" and GSE_C.ProfileOptOut[specKey])
+    return not (type(GSE.GSE_C) == "table" and type(GSE.GSE_C.ProfileOptOut) == "table" and GSE.GSE_C.ProfileOptOut[specKey])
 end
 
 local function charTable(path, create)
-    if type(GSE_C) ~= "table" then
+    if type(GSE.GSE_C) ~= "table" then
         if not create then return nil end
-        GSE_C = {}
+        GSE.GSE_C = {}
     end
-    local t = GSE_C
+    local t = GSE.GSE_C
     for _, k in ipairs(path) do
         if type(t[k]) ~= "table" then
             if not create then return nil end
@@ -250,7 +250,7 @@ end
 --- Every stored keybind's key as a string: this character's spec and loadout
 --- binds, and every shared profile's.
 function GSE.RepairBindKeys()
-    local own = type(GSE_C) == "table" and type(GSE_C.KeyBindings) == "table" and GSE_C.KeyBindings or {}
+    local own = type(GSE.GSE_C) == "table" and type(GSE.GSE_C.KeyBindings) == "table" and GSE.GSE_C.KeyBindings or {}
     for _, spec in pairs(own) do
         stringKeys(spec)
         local loadouts = type(spec) == "table" and spec.LoadOuts or nil
@@ -1052,8 +1052,8 @@ end
 function GSE.SetSharedProfile(specKey, shared)
     specKey = tostring(specKey or GSE.CurrentSpecKey())
     if shared then
-        if type(GSE_C) == "table" and type(GSE_C.ProfileOptOut) == "table" then
-            GSE_C.ProfileOptOut[specKey] = nil
+        if type(GSE.GSE_C) == "table" and type(GSE.GSE_C.ProfileOptOut) == "table" then
+            GSE.GSE_C.ProfileOptOut[specKey] = nil
         end
         clearOwn(specKey)
         return
@@ -1075,7 +1075,7 @@ local PROFILE_PARTS = { "KeyBindings", "ActionBarBinds", "Settings" }
 local function mergeProfiles(newer, older)
     if type(newer) ~= "table" then return type(older) == "table" and older or nil end
     if type(older) ~= "table" then return newer end
-    local defaults = type(GSEOptions) == "table" and rawget(GSEOptions, "ProfileDefaults")
+    local defaults = type(GSE.GSEOptions) == "table" and rawget(GSE.GSEOptions, "ProfileDefaults")
     for _, part in ipairs(PROFILE_PARTS) do
         if type(newer[part]) ~= "table" then
             newer[part] = older[part]
@@ -1140,7 +1140,7 @@ local function moveClassToSpecGroups(classID, byClass)
     for group, profile in pairs(groups) do byClass[group] = profile end
 end
 
---- Once for the account (GSEOptions.Updates.profileSpecGroups, from
+--- Once for the account (GSE.GSEOptions.Updates.profileSpecGroups, from
 --- PerformOneOffEvents), wherever profiles are kept by spec group -- every
 --- client but Retail, whose profiles are by specialisation: every class's profiles onto
 --- their spec groups, 1 for Primary and 2 for Secondary (#2225). The profiles
@@ -1178,7 +1178,7 @@ local function specIndexes(classID)
     return indexes
 end
 
---- Retail, once for the account (GSEOptions.Updates.profileSpecIndex, from
+--- Retail, once for the account (GSE.GSEOptions.Updates.profileSpecIndex, from
 --- PerformOneOffEvents): every class's profiles onto their specialisation's
 --- index, 1 to 4 (#2287). They were kept by the specialisation's id -- a
 --- Paladin's Protection at [2][66], now [2][2].
@@ -1220,13 +1220,13 @@ end
 --- opted out -- nothing is lost. Waits (returns false) until the character's
 --- class is known.
 function GSE.MigrateToProfiles()
-    if type(GSE_C) ~= "table" then return true end
-    GSE_C.Updates = GSE_C.Updates or {}
-    if GSE_C.Updates.profiles then return true end
+    if type(GSE.GSE_C) ~= "table" then return true end
+    GSE.GSE_C.Updates = GSE.GSE_C.Updates or {}
+    if GSE.GSE_C.Updates.profiles then return true end
     if not GSE.GetCurrentClassID() then return false end
     local keys = {}
-    for k in pairs(type(GSE_C.KeyBindings) == "table" and GSE_C.KeyBindings or {}) do keys[tostring(k)] = true end
-    local ab = type(GSE_C.ActionBarBinds) == "table" and GSE_C.ActionBarBinds or {}
+    for k in pairs(type(GSE.GSE_C.KeyBindings) == "table" and GSE.GSE_C.KeyBindings or {}) do keys[tostring(k)] = true end
+    local ab = type(GSE.GSE_C.ActionBarBinds) == "table" and GSE.GSE_C.ActionBarBinds or {}
     for k in pairs(type(ab.Specialisations) == "table" and ab.Specialisations or {}) do keys[tostring(k)] = true end
     for specKey in pairs(keys) do
         if not GSE.SpecIDForKey(specKey) then return false end
@@ -1247,11 +1247,11 @@ function GSE.MigrateToProfiles()
             end
         end
     end
-    GSE_C.Updates.profiles = true
+    GSE.GSE_C.Updates.profiles = true
     return true
 end
 
---- Follow sequences that moved (GSEStore.alias) in every profile, as
+--- Follow sequences that moved (GSE.GSEStore.alias) in every profile, as
 --- UpdateCharacterSequenceRefs does for the character's own binds.
 function GSE.UpdateProfileSequenceRefs()
     for _, byClass in pairs(profiles()) do
@@ -1270,11 +1270,11 @@ end
 
 -- ── Settings ────────────────────────────────────────────────────────────────
 --
--- The SETTINGS keys are not kept in GSEOptions itself: their account-wide
--- values live in GSEOptions.ProfileDefaults, and a metatable answers
--- GSEOptions.<key> with the current profile's value, else the account-wide
+-- The SETTINGS keys are not kept in GSE.GSEOptions itself: their account-wide
+-- values live in GSE.GSEOptions.ProfileDefaults, and a metatable answers
+-- GSE.GSEOptions.<key> with the current profile's value, else the account-wide
 -- one, and stores a write in the current profile. So every existing reader and
--- writer of GSEOptions.<key> follows the spec being played without changing.
+-- writer of GSE.GSEOptions.<key> follows the spec being played without changing.
 -- A table value (MacroResetModifiers, SkyRidingBinds) is copied into the
 -- profile the first time it is read there, so editing it never edits the
 -- account-wide one. Before the spec is known everything is account-wide.
@@ -1283,19 +1283,19 @@ local function deepCopy(v)
     return copy(v)
 end
 
---- Install the profile layer on GSEOptions. Idempotent; run again whenever
---- GSEOptions is replaced.
+--- Install the profile layer on GSE.GSEOptions. Idempotent; run again whenever
+--- GSE.GSEOptions is replaced.
 function GSE.InstallProfileSettings()
-    if type(GSEOptions) ~= "table" then return end
-    local defaults = rawget(GSEOptions, "ProfileDefaults")
+    if type(GSE.GSEOptions) ~= "table" then return end
+    local defaults = rawget(GSE.GSEOptions, "ProfileDefaults")
     if type(defaults) ~= "table" then
         defaults = {}
-        rawset(GSEOptions, "ProfileDefaults", defaults)
+        rawset(GSE.GSEOptions, "ProfileDefaults", defaults)
     end
     -- The right-click sequence picker (actionBarOverridePopup) is account-wide
     -- and on unless turned off. It used to be a profile setting: an off kept in
     -- the account defaults or any profile stays off; the profile copies go.
-    if rawget(GSEOptions, "actionBarOverridePopup") == nil then
+    if rawget(GSE.GSEOptions, "actionBarOverridePopup") == nil then
         local on = true
         if defaults.actionBarOverridePopup == false then on = false end
         defaults.actionBarOverridePopup = nil
@@ -1308,16 +1308,16 @@ function GSE.InstallProfileSettings()
                 end
             end
         end
-        rawset(GSEOptions, "actionBarOverridePopup", on)
+        rawset(GSE.GSEOptions, "actionBarOverridePopup", on)
     end
     for k in pairs(SETTINGS) do
-        local v = rawget(GSEOptions, k)
+        local v = rawget(GSE.GSEOptions, k)
         if v ~= nil then
             if defaults[k] == nil then defaults[k] = v end
-            rawset(GSEOptions, k, nil)
+            rawset(GSE.GSEOptions, k, nil)
         end
     end
-    setmetatable(GSEOptions, {
+    setmetatable(GSE.GSEOptions, {
         __index = function(t, k)
             if not SETTINGS[k] then return nil end
             local d = rawget(t, "ProfileDefaults") or {}

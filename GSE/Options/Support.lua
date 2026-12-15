@@ -1,19 +1,16 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
 
 -- In-game "Report a Problem" form. It does NOT upload anything itself — the
 -- WoW addon has no network access. It appends the user's description to the
--- GSESupportReports SavedVariable; the GSE Companion app reads that list on its
+-- GSE.GSESupportReports SavedVariable; the GSE Companion app reads that list on its
 -- next sync, attaches diagnostics, and uploads it for support. The user tracks
 -- status in the Companion's "Your reports".
-local function setup()
-local GSE = ns.GSE
 local L = GSE.L
 
 -- Persisted list of pending/sent support reports. The Companion dedupes by id
 -- (its own record of what it has uploaded), so we never clear this here —
 -- writing GSE.lua from the Companion would race WoW. We just cap the list.
-GSESupportReports = GSESupportReports or {}
+GSE.GSESupportReports = GSE.GSESupportReports or {}
 
 local MAX_REPORTS = 5
 local reportFrame
@@ -84,7 +81,7 @@ local function buildReportWindow()
             return
         end
         local id = tostring(time()) .. "-" .. tostring(math.random(100000, 999999))
-        table.insert(GSESupportReports, {
+        table.insert(GSE.GSESupportReports, {
             id = id,
             text = text,
             includeMods = modsCheck:GetValue() and true or false,
@@ -95,8 +92,8 @@ local function buildReportWindow()
             build = select(4, GetBuildInfo()),
             gameMode = GSE.GameMode,
         })
-        while #GSESupportReports > MAX_REPORTS do
-            table.remove(GSESupportReports, 1)
+        while #GSE.GSESupportReports > MAX_REPORTS do
+            table.remove(GSE.GSESupportReports, 1)
         end
         box:SetText("")
         modsCheck:SetValue(false)
@@ -158,5 +155,3 @@ if Settings and Settings.RegisterVerticalLayoutSubcategory and SettingsPanel
     ))
 end
 
-end
-table.insert(ns.deferred, setup)

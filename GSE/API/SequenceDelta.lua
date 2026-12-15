@@ -314,8 +314,8 @@ local function installReconstructed(t, obj, pid)
 end
 
 function GSE.LoadDeltaForks()
-    if type(GSEDeltas) ~= "table" then return end
-    for pid, entry in pairs(GSEDeltas) do
+    if type(GSE.GSEDeltas) ~= "table" then return end
+    for pid, entry in pairs(GSE.GSEDeltas) do
         if type(entry) == "table" then
             installReconstructed(entry.t or "sequence", GSE.ReconstructDeltaFork(entry), pid)
         end
@@ -326,11 +326,11 @@ function GSE.StoreDeltaFork(element)
     if type(element) ~= "table" or not element.GSEDeltaFork then return false end
     local pid = element.platformId
     if type(pid) ~= "string" or pid == "" then return false end
-    if type(GSEDeltas) ~= "table" then GSEDeltas = {} end
+    if type(GSE.GSEDeltas) ~= "table" then GSE.GSEDeltas = {} end
     -- src = the upstream (original) platformId, so the delta is self-describing:
     -- the Mod reconstructs from `b`, the website/server resolve `src` and apply.
     local entry = { b = element.base, d = element.delta, t = element.contentType or "sequence", src = element.upstreamId }
-    GSEDeltas[pid] = entry
+    GSE.GSEDeltas[pid] = entry
     installReconstructed(entry.t, GSE.ReconstructDeltaFork(entry), pid)
     return true
 end
@@ -338,14 +338,14 @@ end
 --- Reconstruct `obj` from its stored delta fork, or nil when it has none.
 --
 -- The stored blob is only ever the STARTING POINT for content that has been
--- edited locally; GSEDeltas holds the divergence. A load path that assigned
+-- edited locally; GSE.GSEDeltas holds the divergence. A load path that assigned
 -- the decoded blob straight into the Library would silently discard the edit,
 -- so every load path asks this first and prefers what it returns.
 function GSE.ApplyStoredDeltaFork(obj, storedBlob)
-    if type(GSEDeltas) ~= "table" or type(obj) ~= "table" then return nil end
+    if type(GSE.GSEDeltas) ~= "table" or type(obj) ~= "table" then return nil end
     local meta = obj.MetaData or {}
     local pid = meta.PlatformID or obj.PlatformID
-    if type(pid) ~= "string" or type(GSEDeltas[pid]) ~= "table" then return nil end
+    if type(pid) ~= "string" or type(GSE.GSEDeltas[pid]) ~= "table" then return nil end
     -- The fork describes the divergence from ONE base. If the caller says what
     -- is on disk now and it is not that base, the author has published a new
     -- version since the fork was taken.
@@ -359,19 +359,19 @@ function GSE.ApplyStoredDeltaFork(obj, storedBlob)
     -- `b` still holds the base this fork was cut from, so the reconstruction
     -- below is exactly the sequence they were running before the update
     -- landed. GSE.RebaseDeltaFork merges it, and only when the user says so.
-    if storedBlob ~= nil and GSEDeltas[pid].b ~= storedBlob then
-        GSEDeltas[pid].pending = storedBlob
+    if storedBlob ~= nil and GSE.GSEDeltas[pid].b ~= storedBlob then
+        GSE.GSEDeltas[pid].pending = storedBlob
     elseif storedBlob ~= nil then
         -- Back in step (the update was accepted, or the record was reverted).
-        GSEDeltas[pid].pending = nil
+        GSE.GSEDeltas[pid].pending = nil
     end
-    return GSE.ReconstructDeltaFork(GSEDeltas[pid])
+    return GSE.ReconstructDeltaFork(GSE.GSEDeltas[pid])
 end
 
 --- Drop the delta fork for `subject`, which may be the object or its
 --- PlatformID. Called whenever the thing the fork describes is removed.
 --
--- GSEDeltas is a sidecar keyed by PlatformID, and a deleted record left its
+-- GSE.GSEDeltas is a sidecar keyed by PlatformID, and a deleted record left its
 -- entry behind forever: nothing else ever removes one. That is litter until
 -- something is installed under the same id, at which point the stale fork is
 -- adopted and the "fresh" copy silently carries the previous edits.
@@ -380,22 +380,22 @@ end
 -- server flattened and in the clear, so the fork that described a divergence
 -- from a sealed base has nothing left to describe.
 function GSE.ForgetDeltaFork(subject)
-    if type(GSEDeltas) ~= "table" then return false end
+    if type(GSE.GSEDeltas) ~= "table" then return false end
     local pid = subject
     if type(subject) == "table" then
         local meta = subject.MetaData or {}
         pid = meta.PlatformID or subject.PlatformID
     end
     if type(pid) ~= "string" or pid == "" then return false end
-    if GSEDeltas[pid] == nil then return false end
-    GSEDeltas[pid] = nil
+    if GSE.GSEDeltas[pid] == nil then return false end
+    GSE.GSEDeltas[pid] = nil
     return true
 end
 
 --- The update waiting on this fork, or nil. The editor asks; nothing else does.
 function GSE.PendingDeltaUpdate(pid)
-    if type(GSEDeltas) ~= "table" or type(pid) ~= "string" then return nil end
-    local entry = GSEDeltas[pid]
+    if type(GSE.GSEDeltas) ~= "table" or type(pid) ~= "string" then return nil end
+    local entry = GSE.GSEDeltas[pid]
     return type(entry) == "table" and entry.pending or nil
 end
 
@@ -508,8 +508,8 @@ end
 -- blob and `pending` is cleared. Returns nil if either side will not decode,
 -- leaving the entry untouched.
 function GSE.RebaseDeltaFork(pid, newBlob)
-    if type(GSEDeltas) ~= "table" or type(pid) ~= "string" then return nil end
-    local entry = GSEDeltas[pid]
+    if type(GSE.GSEDeltas) ~= "table" or type(pid) ~= "string" then return nil end
+    local entry = GSE.GSEDeltas[pid]
     if type(entry) ~= "table" then return nil end
     newBlob = newBlob or entry.pending
     if type(newBlob) ~= "string" then return nil end
@@ -555,7 +555,7 @@ function GSE.RebaseDeltaFork(pid, newBlob)
 
     local d = GSE.EncodeDelta(GSE.DiffDelta(theirs, merged))
     if type(d) ~= "string" then return nil end
-    GSEDeltas[pid] = {b = newBlob, d = d, t = entry.t, src = entry.src,
+    GSE.GSEDeltas[pid] = {b = newBlob, d = d, t = entry.t, src = entry.src,
         conflicts = (#conflicts > 0) and conflicts or nil}
     return merged, conflicts
 end
@@ -576,8 +576,8 @@ end
 -- content through matchBlocks, so an edit is reported against the block it was
 -- made to even when the author's version has moved it.
 function GSE.DescribeForkChanges(pid)
-    if type(GSEDeltas) ~= "table" or type(pid) ~= "string" then return nil end
-    local entry = GSEDeltas[pid]
+    if type(GSE.GSEDeltas) ~= "table" or type(pid) ~= "string" then return nil end
+    local entry = GSE.GSEDeltas[pid]
     if type(entry) ~= "table" then return nil end
     local ours = GSE.ReconstructDeltaFork(entry)
     if type(ours) ~= "table" then return nil end
@@ -668,8 +668,8 @@ end
 -- saves through the normal path (ReplaceSequence), which re-diffs the fork and
 -- keeps one story about how an edit is written.
 function GSE.ResolveForkConflict(pid, obj, path, field)
-    if type(GSEDeltas) ~= "table" or type(pid) ~= "string" then return false end
-    local entry = GSEDeltas[pid]
+    if type(GSE.GSEDeltas) ~= "table" or type(pid) ~= "string" then return false end
+    local entry = GSE.GSEDeltas[pid]
     if type(entry) ~= "table" or type(entry.conflicts) ~= "table" then return false end
     for i, c in ipairs(entry.conflicts) do
         if c.path == path and c.field == field then
@@ -726,31 +726,31 @@ function GSE.SeedDeltaFork(baseBlob, obj, contentType)
     local meta = obj.MetaData or {}
     local pid = meta.PlatformID or obj.PlatformID
     if type(pid) ~= "string" or pid == "" then return false end
-    if type(GSEDeltas) ~= "table" then GSEDeltas = {} end
+    if type(GSE.GSEDeltas) ~= "table" then GSE.GSEDeltas = {} end
     -- Already forked: this is just another edit on top.
-    if type(GSEDeltas[pid]) == "table" then return GSE.UpdateDeltaFork(obj) end
+    if type(GSE.GSEDeltas[pid]) == "table" then return GSE.UpdateDeltaFork(obj) end
     local ok, decoded = GSE.DecodeMessage(baseBlob)
     if not ok or type(decoded) ~= "table" then return false end
     local base = decoded[2] or decoded
     local d = GSE.EncodeDelta(GSE.DiffDelta(base, obj))
     if type(d) ~= "string" then return false end
-    GSEDeltas[pid] = {b = baseBlob, d = d, t = contentType or "sequence", src = pid}
+    GSE.GSEDeltas[pid] = {b = baseBlob, d = d, t = contentType or "sequence", src = pid}
     return true
 end
 
 function GSE.UpdateDeltaFork(obj)
-    if type(GSEDeltas) ~= "table" or type(obj) ~= "table" then return false end
+    if type(GSE.GSEDeltas) ~= "table" or type(obj) ~= "table" then return false end
     local meta = obj.MetaData or {}
     local pid = meta.PlatformID or obj.PlatformID
-    if type(pid) ~= "string" or type(GSEDeltas[pid]) ~= "table" then return false end
-    local entry = GSEDeltas[pid]
+    if type(pid) ~= "string" or type(GSE.GSEDeltas[pid]) ~= "table" then return false end
+    local entry = GSE.GSEDeltas[pid]
     local ok, decoded = GSE.DecodeMessage(entry.b)
     if not ok or type(decoded) ~= "table" then return false end
     local base = decoded[2] or decoded
     local d = GSE.EncodeDelta(GSE.DiffDelta(base, obj))
     if type(d) ~= "string" then return false end
     entry.d = d
-    GSEDeltas[pid] = entry
+    GSE.GSEDeltas[pid] = entry
     return true
 end
 

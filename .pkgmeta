@@ -12,22 +12,16 @@ externals:
   GSE/Lib/LibDBIcon-1.0: https://repos.wowace.com/wow/libdbicon-1-0/trunk/LibDBIcon-1.0
   GSE/Lib/LibDBCompartment: https://github.com/Meorawr/LibDBCompartment.git
   GSE/Lib/WagoAnalytics: https://github.com/wagoio/WagoAnalyticsShim.git
-  GSE_Actionbar/Lib/LibEditMode:
+  GSE/Lib/LibEditMode:
     url: https://github.com/p3lim-wow/LibEditMode.git
     tag: 18
 
+# WoW 12.2 caps how many addons load: GSE ships as two, GSE and the
+# LoadOnDemand GSE_GUI. Utils, LDB, Options, Help and the Action Bar are
+# folders of GSE (GSE/Utils, ...). GSE_QoL is the patrons' (patreonBuild.js).
 move-folders:
-  GSE/GSE/Lib/LibSharedMedia-3.0: GSE/GSE_Utils/Lib/LibSharedMedia-3.0
-  GSE/GSE/Lib/LibDBIcon-1.0: GSE/GSE_Utils/Lib/LibDBIcon-1.0
-  GSE/GSE/Lib/LibDBCompartment: GSE/GSE_Utils/Lib/LibDBCompartment
   GSE/GSE: GSE
   GSE/GSE_GUI: GSE_GUI
-  GSE/GSE_LDB: GSE_LDB
-  GSE/GSE_Utils: GSE_Utils
-  GSE/GSE_QoL: GSE_QoL
-  GSE/GSE_Options: GSE_Options
-  GSE/GSE_Actionbar: GSE_Actionbar
-  GSE/GSE_Help: GSE_Help
  
 enable-nolib-creation: no
 

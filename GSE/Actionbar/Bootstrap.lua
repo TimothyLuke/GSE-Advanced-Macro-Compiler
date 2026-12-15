@@ -1,5 +1,8 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
+-- GSE's Actionbar module: started by GSE.StartModule (API/Modules.lua) while
+-- the bar is turned on. Its files share this table, ns: Bootstrap.lua's
+-- helpers here, and each file's setup queued on ns.deferred, run in TOC order.
+local ns = GSE.Module("Actionbar")
 
 -- Buttons 1-12 are the first bar, 13-24 the second. Bindings.xml declares a
 -- binding for each, by these names.
@@ -18,7 +21,7 @@ function ns.ButtonForCommand(command)
     return tonumber(string.match(command or "", "^CLICK GSEButton(%d+):LeftButton$"))
 end
 
--- What the bars are set to, account-wide: GSEOptions.ActionBar, with anything
+-- What the bars are set to, account-wide: GSE.GSEOptions.ActionBar, with anything
 -- missing filled in. Per bar: Visibility is SHOW, INCOMBAT, OUTOFCOMBAT,
 -- MOUSEOVER or HIDE; Orientation HORIZONTAL or VERTICAL; Icons how many of its
 -- twelve buttons it has; Spacing, ShowEmpty and ShowKeys its icon padding,
@@ -50,8 +53,8 @@ local function fillDefaults(target, defaults)
 end
 
 function ns.Options()
-    if type(GSEOptions.ActionBar) ~= "table" then GSEOptions.ActionBar = {} end
-    local options = GSEOptions.ActionBar
+    if type(GSE.GSEOptions.ActionBar) ~= "table" then GSE.GSEOptions.ActionBar = {} end
+    local options = GSE.GSEOptions.ActionBar
     -- Icon padding, empty buttons and keys were once one setting for every
     -- bar: each bar starts from it.
     for _, key in ipairs({ "Spacing", "ShowEmpty", "ShowKeys" }) do
@@ -69,9 +72,9 @@ function ns.Options()
     options.Locked = nil
     -- GSE turned the bar on by itself, for keybinds it had (GSE's Events.lua):
     -- the bars start hidden, their keys working.
-    if GSEOptions.ActionBarStartHidden then
+    if GSE.GSEOptions.ActionBarStartHidden then
         for _, bar in ipairs(options.Bars) do bar.Visibility = "HIDE" end
-        GSEOptions.ActionBarStartHidden = nil
+        GSE.GSEOptions.ActionBarStartHidden = nil
     end
     return options
 end
@@ -96,14 +99,8 @@ function ns.SetLines(b, lines)
     ns.Options().Bars[b].PerRow = math.ceil(ns.IconCount(b) / math.max(1, lines))
 end
 
-function GSE_Actionbar_Initialize(gse)
-    if ns.GSE then return end
-    ns.GSE = gse
-    -- For GSE's options, which set Report Stolen GSE Keybinds once the bar is loaded.
-    gse.ActionBarOptions = ns.Options
-    local queue = ns.deferred
-    ns.deferred = nil
-    for _, fn in ipairs(queue) do
-        fn()
-    end
-end
+-- First of the queue: for GSE's options, which set Report Stolen GSE Keybinds
+-- once the bar has started.
+table.insert(ns.deferred, function()
+    GSE.ActionBarOptions = ns.Options
+end)

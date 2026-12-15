@@ -13,7 +13,7 @@ GSE.GUICacheFrame = cacheFrame
 function GSE.GUICreateCacheTabs()
     local tabl = {}
 
-    for key, _ in pairs(GSESpellCache or {}) do
+    for key, _ in pairs(GSE.GSESpellCache or {}) do
         table.insert(
             tabl,
             {
@@ -26,7 +26,7 @@ function GSE.GUICreateCacheTabs()
 end
 
 -- True while the table is being torn down and rebuilt. Every row callback
--- below checks it before touching GSESpellCache. The flag has always been set
+-- below checks it before touching GSE.GSESpellCache. The flag has always been set
 -- here but was never READ anywhere, and that is what let a redraw destroy the
 -- cache it was drawing.
 function GSE.CacheEditorReloading()
@@ -162,7 +162,7 @@ local function addKeyPairRow(container, rowWidth, key, value, language)
         if GSE.CacheEditorReloading() then
             return nil
         end
-        local cache = GSESpellCache and GSESpellCache[language]
+        local cache = GSE.GSESpellCache and GSE.GSESpellCache[language]
         if type(cache) ~= "table" then
             return nil
         end
@@ -297,7 +297,7 @@ local function addKeyPairRow(container, rowWidth, key, value, language)
 end
 
 function GSE:GUIDrawSpellCacheEditor(container, language)
-    local languageCache = GSESpellCache and GSESpellCache[language]
+    local languageCache = GSE.GSESpellCache and GSE.GSESpellCache[language]
     if type(languageCache) ~= "table" then languageCache = {} end
 
     local maxWidth = container.frame:GetWidth()
@@ -351,15 +351,15 @@ function GSE:GUIDrawSpellCacheEditor(container, language)
     container:AddChild(scrollcontainer)
 end
 
-cacheFrame.Height = GSEOptions.cacheHeight and GSEOptions.cacheHeight or 700
-cacheFrame.Width = GSEOptions.cacheWidth and GSEOptions.cacheWidth or 700
+cacheFrame.Height = GSE.GSEOptions.cacheHeight and GSE.GSEOptions.cacheHeight or 700
+cacheFrame.Width = GSE.GSEOptions.cacheWidth and GSE.GSEOptions.cacheWidth or 700
 if cacheFrame.Height < 500 then
     cacheFrame.Height = 500
-    GSEOptions.cacheHeight = cacheFrame.Height
+    GSE.GSEOptions.cacheHeight = cacheFrame.Height
 end
 if cacheFrame.Width < 700 then
     cacheFrame.Width = 700
-    GSEOptions.cacheWidth = cacheFrame.Width
+    GSE.GSEOptions.cacheWidth = cacheFrame.Width
 end
 cacheFrame.frame:SetClampRectInsets(10, 0, 0, 0)
 cacheFrame.frame:SetHeight(cacheFrame.Height)
@@ -389,8 +389,8 @@ cacheFrame.frame:SetScript(
             cacheFrame.Width = 700
             cacheFrame:SetWidth(cacheFrame.Width)
         end
-        GSEOptions.cacheHeight = cacheFrame.Height
-        GSEOptions.cacheWidth = cacheFrame.Width
+        GSE.GSEOptions.cacheHeight = cacheFrame.Height
+        GSE.GSEOptions.cacheWidth = cacheFrame.Width
         GSE.GUISelectCacheTab(cacheFrame.ContentContainer, "Resize", cacheFrame.SelectedTab)
         cacheFrame:DoLayout()
     end

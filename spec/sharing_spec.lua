@@ -55,7 +55,7 @@ describe("Sharing with other players", function()
     GSE.sendMessage = function(t, channel, target) sent[#sent + 1] = {t = t, channel = channel, target = target} end
     GSE.AddSequenceToCollection = function(name, seq, classid) filed[#filed + 1] = {name, seq, classid} end
     GSE.EnqueueOOC = function(v) queued[#queued + 1] = v end
-    _G.GSEStore = nil
+    GSE.GSEStore = nil
     GSE.LoadStore()
     GSE.Library = {}
     for c = 0, 13 do GSE.Library[c] = {} end

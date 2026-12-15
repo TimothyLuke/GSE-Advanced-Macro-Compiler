@@ -14,7 +14,7 @@ local function readSource(path)
 end
 
 describe("action button right-click menu: Keybind", function()
-  local menu = readSource("GSE_Utils/Utils.lua")
+  local menu = readSource("GSE/Utils/Utils.lua")
   local page = readSource("GSE_GUI/Editor_Keybind.lua")
 
   it("calls a function the Button Bindings page file defines", function()
@@ -33,7 +33,7 @@ describe("action button right-click menu: Keybind", function()
     local events = readSource("GSE/API/Events.lua")
     local s = assert(events:find("local function forgetMenuStates()", 1, true))
     local forget = events:sub(s, assert(events:find("\nend\n", s, true)))
-    assert.truthy(forget:find('if type(GSE_C) == "table" then GSE_C.ActionBarMenuStates = nil end', 1, true))
+    assert.truthy(forget:find('if type(GSE.GSE_C) == "table" then GSE.GSE_C.ActionBarMenuStates = nil end', 1, true))
     for _, name in ipairs({ "function GSE.RemoveActionBarOverride(buttonName)", "function GSE.MoveActionBarOverride(fromName, toName)" }) do
       local from = assert(events:find(name, 1, true))
       local body = events:sub(from, assert(events:find("\nend\n", from, true)))
@@ -63,7 +63,7 @@ end)
 -- Warrior can choice all 3 if they want"): the sequence goes on each ticked
 -- state, a row apiece.
 describe("action button right-click menu: more than one state", function()
-  local menu = readSource("GSE_Utils/Utils.lua")
+  local menu = readSource("GSE/Utils/Utils.lua")
   local events = readSource("GSE/API/Events.lua")
 
   -- GSE.CreateActionBarOverrides as Events.lua has it, against a recorder.
@@ -123,8 +123,8 @@ describe("action button right-click menu: more than one state", function()
   end)
 
   it("opens an empty button with the states ticked at the last assignment, beside its own", function()
-    assert.truthy(menu:find("local last = type(GSE_C) == \"table\" and GSE_C.ActionBarMenuStates", 1, true))
-    assert.truthy(menu:find("for _, k in ipairs(pickedStates()) do GSE_C.ActionBarMenuStates[k] = true end", 1, true))
+    assert.truthy(menu:find("local last = type(GSE.GSE_C) == \"table\" and GSE.GSE_C.ActionBarMenuStates", 1, true))
+    assert.truthy(menu:find("for _, k in ipairs(pickedStates()) do GSE.GSE_C.ActionBarMenuStates[k] = true end", 1, true))
   end)
 
   it("changes a button that shows a sequence as its boxes are ticked and unticked", function()
@@ -420,8 +420,8 @@ describe("action button right-click menu: more than one state", function()
         ButtonOverrideStates = { ActionButton1 = w.pinned or {} },
         ButtonOverrideDefaults = { ActionButton1 = w.default ~= nil },
         ButtonOverrides = { ActionButton1 = w.default },
+        GSE_C = { ActionBarMenuStates = w.last },
       },
-      GSE_C = { ActionBarMenuStates = w.last },
     }
     local code = menu:sub(s, e + #last - 1) .. " end"
     local chunk

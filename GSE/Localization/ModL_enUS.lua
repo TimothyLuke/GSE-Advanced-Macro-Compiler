@@ -940,7 +940,7 @@ L["Cannot Open Options during Combat"] = true
 -- Used in GSE_GUI/NativeUI.lua
 L["GSE Developer Debug settings are active.\n\nActive: %s\n\nThese settings can create heavy logging during gameplay or loading."] = true
 
--- Used in GSE_Options/Options.lua
+-- Used in GSE/Options/Options.lua
 L["Breathe"] = true
 L["Dimming intensity of the focused-block highlight pulse, stacked on top of the Focus Highlight Proc type. Step left/right with the arrow buttons — Low is subtler (smaller alpha swing), Medium uses the type's baseline, High is more dramatic (bigger alpha swing). Has no effect when Focus Highlight Proc is set to Off."] = true
 L["Flash"] = true
@@ -965,7 +965,7 @@ L["When enabled, the focused block's empty areas (outside the macro text box) ge
 -- Used in GSE_QoL/QoL.lua
 L["Not Bound"] = true
 
--- Used in GSE_Utils/Utils.lua
+-- Used in GSE/Utils/Utils.lua
 L["/gse showspec|r will show your current Specialisation and the SPECID needed to tag any existing sequences."] = true
 L["Your sequence name was longer than 27 characters.  It has been shortened from %s to %s so that the in-game macro GSE creates for it will work."] = true
 L["|r.  As a result this macro was not created.  Please delete some macros and reenter "] = true
@@ -1077,7 +1077,7 @@ L["Shared Profile"] = true
 L["Ticked, this spec's keybinds and action bar overrides are shared by every character of this class, on any realm or faction. Unticked, this character keeps its own. Talent loadout binds are always this character's own."] = true
 L["Use Shared"] = true
 L["Share these Specialization Level Bindings on Across All Realms / Factions / Characters Loadouts with this Class."] = true
--- GSE Action Bar (GSE_Actionbar)
+-- GSE Action Bar (GSE/Actionbar)
 L["GSE Action Bar"] = true
 L["GSE Action Bar %d"] = true
 L["GSE Action Bar %d Button %d"] = true
@@ -1106,7 +1106,6 @@ L["A bar that is not shown still works: its buttons' keys run their sequences. I
 L["Buttons per row"] = true
 L["How many buttons each row of the bar holds."] = true
 L["Scale"] = true
-L["The GSE Action Bar could not be loaded: %s"] = true
 L["GSE's help could not be loaded: %s"] = true
 L["A macro named %s already exists."] = true
 L["What class or spec is this for?  If it is for all classes choose Global.  It is only loaded for that class."] = true
@@ -1117,3 +1116,5 @@ L["Say in chat when the key on an action bar button with a sequence on it is cle
 L["%s (%s) has no key now. It was on %s."] = true
 L["%s (%s) is now on %s. It was on %s."] = true
 L["%s now runs %s."] = true
+-- GSE/API/Init.lua, GSE.RetireOldAddOns: the addons GSE was split into until 12.2
+L["These addons are part of GSE now and have been turned off. Delete their folders from your AddOns folder: %s"] = true

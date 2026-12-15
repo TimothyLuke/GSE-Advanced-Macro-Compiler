@@ -1,8 +1,9 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
+-- GSE's Actionbar module: started by GSE.StartModule (API/Modules.lua), its
+-- files' setup queued on ns.deferred and run in TOC order.
+local ns = GSE.Module("Actionbar")
 
 local function setup()
-local GSE = ns.GSE
 local L = GSE.L
 local Statics = GSE.Static
 
@@ -309,7 +310,7 @@ events:SetScript("OnEvent", function(_, event)
     end
     if event == "PLAYER_ENTERING_WORLD" then migrate() end
     if event == "PLAYER_REGEN_ENABLED" then
-        if type(GSE_C) == "table" and not ns.KeybindsMigrated() then migrate() end
+        if type(GSE.GSE_C) == "table" and not ns.KeybindsMigrated() then migrate() end
         if not pendingLayout then
             for b = 1, BAR_COUNT do applyVisibility(b) end
             return

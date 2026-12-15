@@ -138,7 +138,7 @@ describe("GSE3 button build", function()
     _G.TESTBUTTON = nil
     _G.OTHERBUTTON = nil
     GSE.SequencesExec = {}
-    GSEOptions.ShiftPause, GSEOptions.AltPause, GSEOptions.CtrlPause = false, false, false
+    GSE.GSEOptions.ShiftPause, GSE.GSEOptions.AltPause, GSE.GSEOptions.CtrlPause = false, false, false
   end)
 
   after_each(function()
@@ -248,7 +248,7 @@ describe("GSE3 button build", function()
       -- option change reaches the button is a rebuild re-stamping them.
       local f = build({spellStep(100)})
       assert.is_false(f.attrs.shiftpause)
-      GSEOptions.ShiftPause, GSEOptions.AltPause, GSEOptions.CtrlPause = true, true, true
+      GSE.GSEOptions.ShiftPause, GSE.GSEOptions.AltPause, GSE.GSEOptions.CtrlPause = true, true, true
       build({spellStep(100)})
       assert.is_true(f.attrs.shiftpause)
       assert.is_true(f.attrs.altpause)
@@ -256,9 +256,9 @@ describe("GSE3 button build", function()
     end)
 
     it("coerces the pause options to booleans, not whatever the option held", function()
-      GSEOptions.ShiftPause = "yes"
+      GSE.GSEOptions.ShiftPause = "yes"
       assert.is_true(build({spellStep(100)}).attrs.shiftpause)
-      GSEOptions.ShiftPause = nil
+      GSE.GSEOptions.ShiftPause = nil
       _G.TESTBUTTON = nil
       assert.is_false(build({spellStep(100)}).attrs.shiftpause)
     end)
@@ -500,7 +500,7 @@ describe("GSE3 button build", function()
       for _, k in ipairs(STUBBED) do saved[k] = GSE[k] end
       saved.GetActionInfo, saved.strsplittable, saved.split =
         _G.GetActionInfo, _G.strsplittable, string.split
-      saved.label = GSEOptions.showActionBarLabel
+      saved.label = GSE.GSEOptions.showActionBarLabel
       GSE.SequenceName = function(id) return id == ID and LABEL or nil end
       GSE.GetSpellInfo = function() return {iconID = 4242, name = "Kill Command"} end
       GSE.SendMessage = function(_, msg, payload) messages[msg] = payload end
@@ -515,14 +515,14 @@ describe("GSE3 button build", function()
         return out
       end
       string.split = function(sep, s) return s:match("^([^" .. sep .. "]*)" .. sep .. "(.*)$") end
-      GSEOptions.showActionBarLabel = true
+      GSE.GSEOptions.showActionBarLabel = true
     end)
 
     after_each(function()
       for _, k in ipairs(STUBBED) do GSE[k] = saved[k] end
       _G.GetActionInfo, _G.strsplittable, string.split =
         saved.GetActionInfo, saved.strsplittable, saved.split
-      GSEOptions.showActionBarLabel = saved.label
+      GSE.GSEOptions.showActionBarLabel = saved.label
       _G.GSETestOverride1 = nil
     end)
 
@@ -540,7 +540,7 @@ describe("GSE3 button build", function()
     end)
 
     it("blanks the override label when Action Bar Label is off", function()
-      GSEOptions.showActionBarLabel = false
+      GSE.GSEOptions.showActionBarLabel = false
       click()
       assert.equals("", labelText)
     end)

@@ -296,7 +296,7 @@ GSE.GUIAdvancedExport = function(exportframe, objectname, exportCategory)
     if humanexportcheckbox.SetFlowOffset then humanexportcheckbox:SetFlowOffset(10, 3) end
     exportframe:AddChild(humanexportcheckbox)
 
-    humanexportcheckbox:SetValue(GSEOptions.DefaultHumanReadableExportFormat)
+    humanexportcheckbox:SetValue(GSE.GSEOptions.DefaultHumanReadableExportFormat)
 
     local exportsequencebox = UI:Create("MultiLineEditBox")
     exportsequencebox:SetLabel(L["Variable"])

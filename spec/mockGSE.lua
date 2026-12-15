@@ -18,6 +18,13 @@ GSE.VersionString = "2.0.00-18-g95ecb41"
 -- the require-override below pass `GSE` as both `ns` (so submodule code's
 -- `ns.GSE` resolves) and as `GSE` (so main-GSE code captures it directly).
 GSE.GSE = GSE
+-- GSE's Help and Action Bar files ask GSE.Module for their module's table and
+-- queue their setup on its deferred list. The mock hands back GSE itself, so
+-- the require-override below runs that setup as soon as the file loads.
+function GSE.Module()
+    GSE.deferred = GSE.deferred or {}
+    return GSE
+end
 
 GNOME = "UnitTest"
 
@@ -323,7 +330,7 @@ function C_CreatureInfo.GetClassInfo()
 end
 
 -- IndentationLib is a WoW syntax-highlighting addon required at module level by
--- GSE_Utils/Utils.lua.  The mock provides the minimum structure needed to load.
+-- GSE/Utils/Utils.lua.  The mock provides the minimum structure needed to load.
 IndentationLib = {
   tokens = {
     TOKEN_SPECIAL       = "special",

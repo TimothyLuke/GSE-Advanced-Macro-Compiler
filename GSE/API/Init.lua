@@ -140,9 +140,9 @@ end
 -- SetBindingClick that no Bindings.xml declares, and GSE works one way on
 -- every client (#2235), Classic included. A sequence reaches a key only
 -- through an action button: any bar's (Button Bindings), or the GSE Action
--- Bar's, whose buttons are declared bindings (GSE_Actionbar). Keys a character
+-- Bar's, whose buttons are declared bindings (GSE/Bindings.xml). Keys a character
 -- had bound before move onto the GSE Action Bar (Events.lua,
--- enableActionBarForKeybinds; GSE_Actionbar/Migration.lua).
+-- enableActionBarForKeybinds; GSE/Actionbar/Migration.lua).
 
 --- This function takes a version String and returns a version number.
 function GSE.ParseVersion(version)
@@ -181,7 +181,7 @@ end
 function GSE.Print(message, title)
     -- Store this for later on.
     if not GSE.isEmpty(title) then
-        message = GSEOptions.CommandColour .. title .. Statics.StringReset .. " " .. message
+        message = GSE.GSEOptions.CommandColour .. title .. Statics.StringReset .. " " .. message
     end
     table.insert(GSE.OutputQueue, message)
     if GSE.PrintAvailable then
@@ -190,9 +190,9 @@ function GSE.Print(message, title)
 end
 
 --- Send the message string to an output source.
---    If <code>GSEOptions.sendDebugOutputGSE.DebugOutput</code> then the output will
+--    If <code>GSE.GSEOptions.sendDebugOutputGSE.DebugOutput</code> then the output will
 --    be appended to variable <code>GSE.DebugOutput</code>
---    If <code>GSEOptions.sendDebugOutputToChat</code> then the output will
+--    If <code>GSE.GSEOptions.sendDebugOutputToChat</code> then the output will
 --    be sent to variable <code>GSE.Print</code>
 --    The Title is stripped for intermod debug output via GSE.DebugOutput
 local function determinationOutputDestination(message, title)
@@ -200,11 +200,11 @@ local function determinationOutputDestination(message, title)
     if GSE.UnsavedOptions.DebugSequenceExecution then
         GSE.DebugOutput = GSE.DebugOutput .. message .. "\n"
         wroteDebugOutput = true
-    elseif GSEOptions.sendDebugOutputToDebugOutput then
+    elseif GSE.GSEOptions.sendDebugOutputToDebugOutput then
         GSE.DebugOutput = GSE.DebugOutput .. message .. "\n"
         wroteDebugOutput = true
     end
-    if GSEOptions.sendDebugOutputToChatWindow then
+    if GSE.GSEOptions.sendDebugOutputToChatWindow then
         GSE.Print(message, title)
     end
     if
@@ -226,14 +226,14 @@ function GSE.PrintDebugMessage(message, module)
         module = "GS-Core"
     end
     local DebugModules, Debug, CommandColour, AuthorColour = {}, true, "|cFF00FF00", "|cFF00D1FF"
-    if GSE.isEmpty(GSEOptions) then
+    if GSE.isEmpty(GSE.GSEOptions) then
         DebugModules[module] = false
     else
-        DebugModules[module] = GSEOptions.DebugModules[module]
-        Debug = GSEOptions.debug
-        if GSEOptions.AuthorColour then
-            AuthorColour = GSEOptions.AuthorColour
-            CommandColour = GSEOptions.CommandColour
+        DebugModules[module] = GSE.GSEOptions.DebugModules[module]
+        Debug = GSE.GSEOptions.debug
+        if GSE.GSEOptions.AuthorColour then
+            AuthorColour = GSE.GSEOptions.AuthorColour
+            CommandColour = GSE.GSEOptions.CommandColour
         end
     end
     if module == Statics.SequenceDebug then
@@ -283,28 +283,25 @@ GSE.inParty = false
 GSE.DebugProfile("init")
 
 -- ---------------------------------------------------------------------------
--- Submodule init dispatch
+-- Modules and addons
 --
--- Submodules (GSE_Utils, GSE_Options, GSE_GUI, GSE_LDB, GSE_QoL, GSE_Actionbar, GSE_Help) cannot reach
--- this addon's private namespace at parse-time. Each one exposes a single
--- global `<name>_Initialize` function that takes the GSE table and runs the
--- submodule's deferred setup. Reinit guards live inside each submodule.
+-- GSE's modules (Utils, Options, LDB, Help, Action Bar: API/Modules.lua) are
+-- folders of this addon, and take its table from `...`. Addons apart from
+-- this one -- GSE_GUI, and GSE_QoL and GSE_Companion where they are addons --
+-- get GSE's table on their ADDON_LOADED instead, through a global
+-- `<name>_Initialize`.
 -- ---------------------------------------------------------------------------
 local SUBMODULES = {
-    GSE_Utils = true,
-    GSE_Options = true,
     GSE_GUI = true,
-    GSE_LDB = true,
     GSE_QoL = true,
-    -- LoadOnDemand: GSE loads it while it is turned on (Events.lua, loadActionBar).
-    GSE_Actionbar = true,
-    -- LoadOnDemand: GSE loads it when help is asked for (Events.lua, GSE.CheckHelp).
-    GSE_Help = true,
     GSE_Companion = true,
 }
 
 local function pushGSEInto(addon)
     if not SUBMODULES[addon] then return end
+    -- GSE_QoL folded in as a module: a GSE_QoL addon left installed beside it
+    -- is turned off (GSE.RetireOldAddOns), and gets nothing meanwhile.
+    if addon == "GSE_QoL" and GSE.HasModule and GSE.HasModule("QoL") then return end
     local initFn = _G[addon .. "_Initialize"]
     if type(initFn) == "function" then
         initFn(GSE)
@@ -319,12 +316,16 @@ for name in pairs(SUBMODULES) do
     end
 end
 
--- Catch submodules that load after us. AceEvent dispatches as
--- `self:method(eventname, ...payload)`, so the loaded addon name is the
--- second positional, not the first. Define the method BEFORE registering:
--- AceEvent (via CallbackHandler) checks that self[method] is callable at
--- registration time and errors if the slot is still nil.
+-- AceEvent dispatches as `self:method(eventname, ...payload)`, so the loaded
+-- addon name is the second positional, not the first. Define the method
+-- BEFORE registering: AceEvent (via CallbackHandler) checks that self[method]
+-- is callable at registration time and errors if the slot is still nil.
 function GSE:ADDON_LOADED(_, addon)
+    if addon == "GSE" then
+        GSE.StartStartupModules()
+        GSE.RetireOldAddOns()
+        return
+    end
     if not SUBMODULES[addon] then return end
     pushGSEInto(addon)
 end

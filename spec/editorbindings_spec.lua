@@ -39,18 +39,19 @@ describe("the editor's Bindings area", function()
     assert.is_nil(build:find("SetBinding", 1, true), "GSE binds and unbinds no keys")
   end)
 
-  it("asks whether GSE's help is turned on without loading it", function()
+  it("asks whether GSE's help is there without starting it", function()
     local events = readSource("GSE/API/Events.lua")
     local enabled = body(events, "function GSE.HelpEnabled()", "\nend\n")
-    local world = { exists = true, state = 2 }
+    -- The Help module (GSE/Help), part of GSE's install or not.
+    local world = { exists = true }
     local env = {
-      UnitName = function() return "Me" end,
       C_AddOns = {
-        DoesAddOnExist = function(name) return name == "GSE_Help" and world.exists end,
-        GetAddOnEnableState = function() return world.state end,
         LoadAddOn = function() error("it must not load the help") end,
       },
-      GSE = {},
+      GSE = {
+        HasModule = function(name) return name == "Help" and world.exists end,
+        StartModule = function() error("it must not start the help") end,
+      },
     }
     local chunk
     if loadstring then
@@ -61,16 +62,14 @@ describe("the editor's Bindings area", function()
     end
     local helpEnabled = chunk()
     assert.is_true(helpEnabled())
-    world.state = 0
-    assert.is_false(helpEnabled(), "turned off in the AddOns list")
-    world.exists, world.state = false, 2
+    world.exists = false
     assert.is_false(helpEnabled(), "not installed")
   end)
 
   it("binds no keys itself on any client, so no client has the Keybindings pages", function()
     for _, path in ipairs({ "GSE/API/Init.lua", "GSE/API/CharacterFunctions.lua", "GSE/API/Events.lua",
       "GSE/API/Storage.lua", "GSE_GUI/Editor_Keybind.lua", "GSE_GUI/Editor_Tree.lua", "GSE_GUI/Editor.lua",
-      "GSE_Utils/Utils.lua" }) do
+      "GSE/Utils/Utils.lua" }) do
       local src = readSource(path)
       assert.is_nil(src:find("DirectKeybindsRetired", 1, true), path .. " still asks whether keybinds are retired")
       assert.is_nil(src:find("KeybindingsEnabled", 1, true), path .. " still asks whether GSE binds keys")
@@ -225,7 +224,7 @@ describe("the editor's Bindings area", function()
     assert.is_nil(list("ActionButton1"))
     shared = nil
     assert.is_nil(list("ActionButton1"), "a button with only the one state")
-    local utils = readSource("GSE_Utils/Utils.lua")
+    local utils = readSource("GSE/Utils/Utils.lua")
     assert.truthy(utils:find('if k == "Default" or states[k] ~= k then named[#named + 1] = k end', 1, true), "the menu's own rule")
   end)
 
@@ -289,7 +288,7 @@ describe("the editor's Bindings area", function()
   -- lists. Button Forge's were on the page alone (cross-check of the bar
   -- addons, 2026-11-20).
   it("has the right-click menu on every bar the page listed", function()
-    local utils = readSource("GSE_Utils/Utils.lua")
+    local utils = readSource("GSE/Utils/Utils.lua")
     local listed = body(keybind, "local function actionButtonNames()", "\nend\n")
     local hooks = body(utils, "local function hookMenu(button)", "local function hookGamepadActionBars()")
     for _, family in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton",
@@ -302,7 +301,7 @@ describe("the editor's Bindings area", function()
   end)
 
   it("opens the menu on an empty Button Forge button: one with no mode, as it holds no action slot", function()
-    local utils = readSource("GSE_Utils/Utils.lua")
+    local utils = readSource("GSE/Utils/Utils.lua")
     local handler = body(utils, "local function gseEmptyButtonHandler(self, mousebutton, down)", "local classIconText")
     local forge = assert(handler:find('if string.sub(self:GetName() or "", 1, 11) == "ButtonForge" then', 1, true))
     local slot = assert(handler:find("local action = self.action or self:GetAttribute(\"action\")", 1, true))

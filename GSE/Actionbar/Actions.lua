@@ -1,5 +1,7 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
+-- GSE's Actionbar module: started by GSE.StartModule (API/Modules.lua), its
+-- files' setup queued on ns.deferred and run in TOC order.
+local ns = GSE.Module("Actionbar")
 
 -- ── What a GSE Action Bar button holds ──────────────────────────────────────
 --
@@ -7,7 +9,7 @@ ns.deferred = ns.deferred or {}
 -- button does: dropped on it, or picked up off it (Shift-drag while WoW's
 -- action bars are locked). WoW has no action slot to spare for it -- every one
 -- belongs to a Blizzard bar -- so GSE keeps it, per character and spec, in
--- GSE_C.ActionBarActions[spec][button], and casts it through the button's own
+-- GSE.GSE_C.ActionBarActions[spec][button], and casts it through the button's own
 -- secure attributes.
 --
 -- An action on a button wins over the button's Button Binding, as an action in
@@ -94,11 +96,11 @@ end
 --- This character's actions for a spec (the current one by default),
 --- button index -> action.
 function ns.Actions(specKey)
-    if type(GSE_C) ~= "table" then return {} end
-    GSE_C.ActionBarActions = GSE_C.ActionBarActions or {}
-    local key = tostring(specKey or ns.GSE.CurrentSpecKey())
-    GSE_C.ActionBarActions[key] = GSE_C.ActionBarActions[key] or {}
-    return GSE_C.ActionBarActions[key]
+    if type(GSE.GSE_C) ~= "table" then return {} end
+    GSE.GSE_C.ActionBarActions = GSE.GSE_C.ActionBarActions or {}
+    local key = tostring(specKey or GSE.CurrentSpecKey())
+    GSE.GSE_C.ActionBarActions[key] = GSE.GSE_C.ActionBarActions[key] or {}
+    return GSE.GSE_C.ActionBarActions[key]
 end
 
 function ns.ActionOf(button)
@@ -202,7 +204,6 @@ function ns.PickupAction(action)
 end
 
 local function setup()
-local GSE = ns.GSE
 
 local function region(button, key, suffix)
     return button[key] or _G[button:GetName() .. suffix]

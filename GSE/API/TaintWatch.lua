@@ -17,7 +17,7 @@ local _, GSE = ...
 --    addon matching the filter (default "GSE").
 --
 -- Results print to chat and are kept, for one session, in
--- GSEOptions.DebugTaintWatch -- written on /reload or logout.
+-- GSE.GSEOptions.DebugTaintWatch -- written on /reload or logout.
 
 local issecurevariable = _G.issecurevariable
 local canaccesstable = _G.canaccesstable
@@ -142,9 +142,9 @@ end
 -- Start ─────────────────────────────────────────────────────────────────────
 
 local function start()
-    if type(GSEOptions) ~= "table" then return end
-    GSEOptions.DebugTaintWatch = { entries = {} } -- fresh each session
-    log = GSEOptions.DebugTaintWatch
+    if type(GSE.GSEOptions) ~= "table" then return end
+    GSE.GSEOptions.DebugTaintWatch = { entries = {} } -- fresh each session
+    log = GSE.GSEOptions.DebugTaintWatch
     for _, frameName in ipairs(SNAPPED) do
         local frame = _G[frameName]
         if type(frame) == "table" and type(frame.SetSnappedToFrame) == "function" then

@@ -103,7 +103,7 @@ describe("Variable and macro shape", function()
 
   describe("a variable at runtime", function()
     before_each(function()
-      require("../GSE_Utils/Utils")
+      require("../GSE/Utils/Utils")
       -- WoW is Lua 5.1; busted here is 5.4, which has neither.
       _G.loadstring = _G.loadstring or load
       _G.setfenv = _G.setfenv or function(f) return f end
@@ -112,7 +112,7 @@ describe("Variable and macro shape", function()
       GSE.SendMessage = GSE.SendMessage or function() end
       GSE.IsProtectedAtRest = function() return false end
       GSE.UpdateDeltaFork = nil
-      _G.GSEStore = nil
+      GSE.GSEStore = nil
       GSE.LoadStore()
       GSE.V = setmetatable({}, getmetatable(GSE.V))
       GSE.inRaid = nil
@@ -214,7 +214,7 @@ describe("Variable and macro shape", function()
     end)
 
     it("depends on every variable any of its versions calls", function()
-      require("../GSE_Utils/Utils")
+      require("../GSE/Utils/Utils")
       local v = {MetaData = {Default = 1}, Versions = {
         {funct = "function() return GSE.V['A']() end"},
         {funct = "function() return GSE.V['B']() end"},
@@ -272,7 +272,7 @@ describe("Variable and macro shape", function()
       GSE.SendMessage = GSE.SendMessage or function() end
       GSE.IsProtectedAtRest = function() return false end
       GSE.UpdateDeltaFork = nil
-      _G.GSEStore = nil
+      GSE.GSEStore = nil
       GSE.LoadStore()
       GSE.Library = {}
       GSE.inRaid = nil

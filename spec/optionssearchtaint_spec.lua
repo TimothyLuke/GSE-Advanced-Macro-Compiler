@@ -24,7 +24,7 @@ local function readCode(path)
 end
 
 describe("GSE's rows in WoW's Options search", function()
-  for _, path in ipairs({ "GSE_Options/Options.lua", "GSE_Options/Support.lua" }) do
+  for _, path in ipairs({ "GSE/Options/Options.lua", "GSE/Options/Support.lua" }) do
     local code = readCode(path)
 
     it(path .. " adds no search tags of its own", function()
@@ -40,7 +40,7 @@ describe("GSE's rows in WoW's Options search", function()
   it("asks WoW's button rows not to tag themselves", function()
     -- CreateSettingsButtonInitializer(name, buttonText, buttonClick, tooltip,
     -- addSearchTags): the fifth argument has to stay false.
-    local code = readCode("GSE_Options/Options.lua") .. readCode("GSE_Options/Support.lua")
+    local code = readCode("GSE/Options/Options.lua") .. readCode("GSE/Options/Support.lua")
     local calls = 0
     for args in code:gmatch("CreateSettingsButtonInitializer(%b())") do
       calls = calls + 1

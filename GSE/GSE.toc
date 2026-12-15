@@ -1,4 +1,4 @@
-﻿## Interface: 11509, 16001, 20506, 50504, 120107
+﻿## Interface: 11509, 16001, 20506, 50504, 120107, 120200
 
 ## Title: |cFFFFFFFFGS|r|cFF00FFFFE|r
 ## Notes: Create Sequence buttons and Macros using powerful API functions.
@@ -11,8 +11,11 @@
 ## SavedVariables: GSEOptions GSEStore GSESequences GSESpellCache GSEVariables GSEMacros GSEPlatformIDs GSEVariablePlatformIDs GSEMacroPlatformIDs GSESupportReports GSEDeltas GSERepackQueue
 ## SavedVariablesPerCharacter: GSE_C GSELegacyLibraryBackup
 ## LoadSavedVariablesFirst: 1
+# 12.2: the saved variables above load into GSE's private addon table, not
+# the global environment (API\SavedVariables.lua). Other clients ignore it.
+## PrivateSavedVariables: 1
 
-## OptionalDeps: Talented ElvUI Details WagoAnalytics ConsolePort ConsolePort_Bar Bartender4 NDui Dominos ButtonForge EllesmereUIActionBars
+## OptionalDeps: Talented ElvUI Details WagoAnalytics ConsolePort ConsolePort_Bar Bartender4 NDui Dominos ButtonForge EllesmereUIActionBars Masque
 ## IconTexture: Interface\Addons\GSE_GUI\Assets\GSE_512x512-Transparent.png
 ## Category-enUS: Combat
 ## Category-deDE: Kampf
@@ -33,8 +36,15 @@
 ## X-Curse-Project-ID: 101161
 ## X-Wago-ID: kGr0YY6y
 
+# Saved variables onto the GSE table, before anything reads them.
+API\SavedVariables.lua
+
 # Lib
 embeds.xml
+Lib\LibDBIcon-1.0\LibDBIcon-1.0.lua
+Lib\LibSharedMedia-3.0\LibSharedMedia-3.0.lua
+# LibEditMode puts the Action Bar's bars in WoW's Edit Mode, which every client has.
+Lib\LibEditMode\embed.xml
 
 # Setup Localization (must precede Init.lua: AceLocale:GetLocale("GSE")
 # requires at least one :NewLocale("GSE", ...) call to have run first)
@@ -54,6 +64,7 @@ Localization\ModL_zhTW.lua
 # Native.lua must load AFTER this so its `function GSE.X(...)` definitions
 # attach to the real GSE table instead of erroring on a nil global.
 API\Init.lua
+API\Modules.lua
 API\Native.lua
 API\Statics.lua
 API\InitialOptions.lua
@@ -76,8 +87,42 @@ API\OneOffEvents.lua
 API\WhatsNew.lua
 API\Events.lua
 API\OverrideKeys.lua
+API\Companion.lua
 
 # Development builds only: finds what taints Blizzard's bars and Options panel.
 #@debug@
 API\TaintWatch.lua
 #@end-debug@
+
+# Modules: addons of their own until WoW 12.2 capped how many addons load.
+# Utils, LDB and Options run as they load. Help and the Action Bar queue their
+# setup for GSE.StartModule (API\Modules.lua): Help when help is asked for, the
+# Action Bar while it is turned on.
+# Bindings.xml, in this folder, declares a binding per Action Bar button.
+
+# Utils
+Utils\Patrons.lua
+Utils\Indent.lua
+Utils\Events.lua
+Utils\StaticPopup.lua
+Utils\Utils.lua
+Utils\Appearance.lua
+Utils\MacroSync.lua
+
+# LDB: data feeds and minimap
+LDB\LDBProvider.lua
+
+# Options
+Options\Options.lua
+Options\Support.lua
+
+# Help: the keybind guide
+Help\KeybindGuide.lua
+
+# Action Bar
+Actionbar\Bootstrap.lua
+Actionbar\Migration.lua
+Actionbar\Actions.lua
+Actionbar\ActionBar.lua
+Actionbar\EditMode.lua
+Actionbar\Overrides.lua

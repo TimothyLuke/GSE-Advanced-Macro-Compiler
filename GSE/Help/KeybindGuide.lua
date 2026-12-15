@@ -1,14 +1,15 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
+-- GSE's Help module: started by GSE.StartModule (API/Modules.lua), its
+-- files' setup queued on ns.deferred and run in TOC order.
+local ns = GSE.Module("Help")
 
 local function setup()
-local GSE = ns.GSE
 
 -- The keybind guide: one picture of the steps that put a sequence on an
 -- action button and a key on it. It is shown in the page that asks for it,
 -- the Editor's Keybind tab, and made the first time it is asked for, so the
 -- picture is not loaded until then.
-local KEYBIND_GUIDE_TEXTURE = "Interface\\AddOns\\GSE_Help\\Assets\\KeybindGuide.png"
+local KEYBIND_GUIDE_TEXTURE = "Interface\\AddOns\\GSE\\Help\\Assets\\KeybindGuide.png"
 -- The file's own pixels. It is shown one for one where the page has the room:
 -- a picture the game shrinks goes soft. To change its size, resize the file
 -- and this number together.
@@ -16,7 +17,7 @@ local KEYBIND_GUIDE_PIXELS  = 800
 local KEYBIND_GUIDE_PAD     = 8    -- around the picture
 -- The same picture a quarter larger, as it was drawn. A lit step is shown
 -- from it, grown by as much, so it too is one file pixel to a screen pixel.
-local KEYBIND_GUIDE_LARGE_TEXTURE = "Interface\\AddOns\\GSE_Help\\Assets\\KeybindGuideLarge.png"
+local KEYBIND_GUIDE_LARGE_TEXTURE = "Interface\\AddOns\\GSE\\Help\\Assets\\KeybindGuideLarge.png"
 local KEYBIND_GUIDE_LARGE_PIXELS  = 1000
 -- Where each step is in the picture, in the file's pixels (left, top, right,
 -- bottom), measured from the file. Pointing at a step's line in the picture's

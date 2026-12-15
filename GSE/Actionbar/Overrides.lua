@@ -1,8 +1,9 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
+-- GSE's Actionbar module: started by GSE.StartModule (API/Modules.lua), its
+-- files' setup queued on ns.deferred and run in TOC order.
+local ns = GSE.Module("Actionbar")
 
 local function setup()
-local GSE = ns.GSE
 local L = GSE.L
 
 -- ── Keys an override takes ──────────────────────────────────────────────────
@@ -22,8 +23,9 @@ local taken = {}
 local pending = false
 
 local function addonOnStack()
-    for name in string.gmatch(debugstack(3) or "", "AddOns[/\\]([^/\\]+)[/\\]") do
-        if name ~= "GSE_Actionbar" then return name end
+    -- Past this module's own frames (GSE/Actionbar): the first addon on it.
+    for name, folder in string.gmatch(debugstack(3) or "", "AddOns[/\\]([^/\\]+)[/\\]([^/\\]+)") do
+        if not (name == "GSE" and folder == "Actionbar") then return name end
     end
 end
 
@@ -32,7 +34,7 @@ local function keyText(key)
 end
 
 local function isSkyridingKey(key)
-    local binds = type(GSEOptions) == "table" and GSEOptions.SkyRidingBinds
+    local binds = type(GSE.GSEOptions) == "table" and GSE.GSEOptions.SkyRidingBinds
     if type(binds) ~= "table" then return false end
     for _, bound in pairs(binds) do
         if type(bound) == "string" and bound:upper() == key then return true end

@@ -295,7 +295,7 @@ end
 function GSE.SendSpellCache(channel)
     local t = {}
     t.Command = "GSE_SPELLCACHE"
-    t.cache = GSESpellCache
+    t.cache = GSE.GSESpellCache
     GSE.sendMessage(t, channel)
 end
 
@@ -361,8 +361,8 @@ function GSE:OnCommReceived(prefix, message, channel, sender)
             answerRequest(t, sender)
         elseif t.Command == "GSE_SPELLCACHE" then
             do
-                if GSE.isEmpty(GSESpellCache) then
-                    GSESpellCache = {
+                if GSE.isEmpty(GSE.GSESpellCache) then
+                    GSE.GSESpellCache = {
                         ["enUS"] = {}
                     }
                 end
@@ -375,14 +375,14 @@ function GSE:OnCommReceived(prefix, message, channel, sender)
                             --@debug@
                             GSE.PrintDebugMessage("processing spell" .. k, Statics.SourceTransmission)
                             --@end-debug@
-                            if GSE.isEmpty(GSESpellCache[locale]) then
-                                GSESpellCache[locale] = {}
+                            if GSE.isEmpty(GSE.GSESpellCache[locale]) then
+                                GSE.GSESpellCache[locale] = {}
                             end
-                            if GSE.isEmpty(GSESpellCache[locale][k]) then
+                            if GSE.isEmpty(GSE.GSESpellCache[locale][k]) then
                                 --@debug@
                                 GSE.PrintDebugMessage("Added spell" .. k .. " " .. v, Statics.SourceTransmission)
                                 --@end-debug@
-                                GSESpellCache[locale][k] = v
+                                GSE.GSESpellCache[locale][k] = v
                             end
                         end
                     end

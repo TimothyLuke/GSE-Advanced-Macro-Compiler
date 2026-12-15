@@ -380,9 +380,9 @@ local function GetMaxStatsWidgetHeight()
 end
 
 local function EnsureDebuggerLocation()
-    if GSE.isEmpty(GSEOptions.frameLocations) then GSEOptions.frameLocations = {} end
-    if GSE.isEmpty(GSEOptions.frameLocations.debug) then GSEOptions.frameLocations.debug = {} end
-    return GSEOptions.frameLocations.debug
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations) then GSE.GSEOptions.frameLocations = {} end
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations.debug) then GSE.GSEOptions.frameLocations.debug = {} end
+    return GSE.GSEOptions.frameLocations.debug
 end
 
 local function Trim(text)
@@ -1033,12 +1033,12 @@ local debugLocation = EnsureDebuggerLocation()
 local currentDebuggerStrata = DEBUG_UI.DEBUGGER_DEFAULT_STRATA
 debugLocation.strata = nil
 DebugFrame:SetFrameStrata(currentDebuggerStrata)
-DebugFrame.Height = ClampNumber(debugLocation.height or GSEOptions.debugHeight, DEBUG_UI.MIN_DEBUGGER_HEIGHT, GetMaxDebuggerHeight(), DEBUG_UI.MIN_DEBUGGER_HEIGHT)
-DebugFrame.Width = ClampNumber(debugLocation.width or GSEOptions.debugWidth, DEBUG_UI.MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), DEBUG_UI.MIN_DEBUGGER_WIDTH)
+DebugFrame.Height = ClampNumber(debugLocation.height or GSE.GSEOptions.debugHeight, DEBUG_UI.MIN_DEBUGGER_HEIGHT, GetMaxDebuggerHeight(), DEBUG_UI.MIN_DEBUGGER_HEIGHT)
+DebugFrame.Width = ClampNumber(debugLocation.width or GSE.GSEOptions.debugWidth, DEBUG_UI.MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), DEBUG_UI.MIN_DEBUGGER_WIDTH)
 local debugColumns = CopyDebugColumns(debugLocation)
 local debugColumnOrder = CopyDebugColumnOrder(debugLocation, debugColumns)
-GSEOptions.debugHeight = DebugFrame.Height
-GSEOptions.debugWidth = DebugFrame.Width
+GSE.GSEOptions.debugHeight = DebugFrame.Height
+GSE.GSEOptions.debugWidth = DebugFrame.Width
 DebugFrame:SetSize(DebugFrame.Width, DebugFrame.Height)
 
 if debugLocation.left and debugLocation.top then
@@ -2027,15 +2027,15 @@ local function DebugRowsToStats()
 end
 
 local function EnsureStatsWidgetLocation()
-    if GSE.isEmpty(GSEOptions.frameLocations) then GSEOptions.frameLocations = {} end
-    if GSE.isEmpty(GSEOptions.frameLocations.debugStats) then GSEOptions.frameLocations.debugStats = {} end
-    return GSEOptions.frameLocations.debugStats
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations) then GSE.GSEOptions.frameLocations = {} end
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations.debugStats) then GSE.GSEOptions.frameLocations.debugStats = {} end
+    return GSE.GSEOptions.frameLocations.debugStats
 end
 
 local function EnsureHardwareWidgetLocation()
-    if GSE.isEmpty(GSEOptions.frameLocations) then GSEOptions.frameLocations = {} end
-    if GSE.isEmpty(GSEOptions.frameLocations.debugHardware) then GSEOptions.frameLocations.debugHardware = {} end
-    return GSEOptions.frameLocations.debugHardware
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations) then GSE.GSEOptions.frameLocations = {} end
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations.debugHardware) then GSE.GSEOptions.frameLocations.debugHardware = {} end
+    return GSE.GSEOptions.frameLocations.debugHardware
 end
 
 local function CopyStatsColumns(location)
@@ -3080,7 +3080,7 @@ local function HardwareModifierLogLine(prefix, label, value)
 end
 
 function DebugFrame:AppendHardwareModifierLog(payload)
-    if not (GSEOptions and GSEOptions.DebugPrintModConditionsOnKeyPress) then return end
+    if not (GSE.GSEOptions and GSE.GSEOptions.DebugPrintModConditionsOnKeyPress) then return end
 
     local timestamp = string.format(
         "%02dh:%02dm:%02ds",
@@ -3111,7 +3111,7 @@ end
 function DebugFrame:UpdateHardwareModifierLog()
     if not (hardwareWidget and hardwareWidget.modifierLogContent) then return end
 
-    local enabled = GSEOptions and GSEOptions.DebugPrintModConditionsOnKeyPress
+    local enabled = GSE.GSEOptions and GSE.GSEOptions.DebugPrintModConditionsOnKeyPress
     if hardwareWidget.modifierLogTitle then
         hardwareWidget.modifierLogTitle:SetText("|cFFFFD100Print Active Modifiers on Click:|r |cFFFFFFFF" .. (enabled and "On" or "Off") .. "|r")
     end
@@ -4797,8 +4797,8 @@ function DebugFrame:SaveDebuggerLocation()
     location.left = self:GetLeft()
     location.width = ClampNumber(self:GetWidth(), DEBUG_UI.MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), DEBUG_UI.MIN_DEBUGGER_WIDTH)
     location.height = ClampNumber(self:GetHeight(), DEBUG_UI.MIN_DEBUGGER_HEIGHT, GetMaxDebuggerHeight(), DEBUG_UI.MIN_DEBUGGER_HEIGHT)
-    GSEOptions.debugWidth = location.width
-    GSEOptions.debugHeight = location.height
+    GSE.GSEOptions.debugWidth = location.width
+    GSE.GSEOptions.debugHeight = location.height
     SaveColumnWidths()
 end
 
@@ -5044,8 +5044,8 @@ DebugFrame:SetScript("OnSizeChanged", function(self, width, height)
     if self.resizing then
         self.Width = width
         self.Height = height
-        GSEOptions.debugWidth = width
-        GSEOptions.debugHeight = height
+        GSE.GSEOptions.debugWidth = width
+        GSE.GSEOptions.debugHeight = height
         return
     end
     -- Outside a drag (programmatic SetSize, restore, screen change): clamp and
@@ -5060,8 +5060,8 @@ DebugFrame:SetScript("OnSizeChanged", function(self, width, height)
     end
     self.Width = clampedWidth
     self.Height = clampedHeight
-    GSEOptions.debugWidth = clampedWidth
-    GSEOptions.debugHeight = clampedHeight
+    GSE.GSEOptions.debugWidth = clampedWidth
+    GSE.GSEOptions.debugHeight = clampedHeight
     DebugFrame.UpdateDebuggerLayout()
 end)
 

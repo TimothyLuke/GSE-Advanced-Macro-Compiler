@@ -6,10 +6,10 @@
 --
 -- Two settings, each its own (Timothy, 2026-11-24: "there should be a show
 -- full tree independant of showing tabs. showing tabs should just hide / show
--- the tabs"). GSEOptions.EditorFullTree: the tree is whole, and a tab opens
+-- the tabs"). GSE.GSEOptions.EditorFullTree: the tree is whole, and a tab opens
 -- its part of it. On for an install from before the tabs, off for a new one
 -- ("show full tree should be the default for people migrating from earlier
--- versions of GSE"). GSEOptions.HideEditorTabs: the tabs go; with none to
+-- versions of GSE"). GSE.GSEOptions.HideEditorTabs: the tabs go; with none to
 -- turn the tree by it is whole then too, and has its Import row.
 --
 -- The editor's files cannot be loaded here, so this reads the pieces as text.
@@ -228,9 +228,9 @@ describe("the Editor's tabs", function()
     local hiddenFn = assert(editor:match("\nfunction GSE%.GUI%.EditorTabsHidden%(%)\n(.-)\nend\n"), "EditorTabsHidden not found")
     local wholeFn = assert(editor:match("\nfunction GSE%.GUI%.EditorTreeWhole%(%)\n(.-)\nend\n"), "EditorTreeWhole not found")
     local options = {}
-    local GSE = { GUI = {} }
-    GSE.GUI.EditorTabsHidden = assert(compile("local GSEOptions = ...\nreturn function()\n" .. hiddenFn .. "\nend"))(options)
-    local whole = assert(compile("local GSE, GSEOptions = ...\nreturn function()\n" .. wholeFn .. "\nend"))(GSE, options)
+    local GSE = { GUI = {}, GSEOptions = options }
+    GSE.GUI.EditorTabsHidden = assert(compile("local GSE = ...\nreturn function()\n" .. hiddenFn .. "\nend"))({ GSEOptions = options })
+    local whole = assert(compile("local GSE = ...\nreturn function()\n" .. wholeFn .. "\nend"))(GSE)
     assert.is_true(whole(), "never chosen: an install from before the tabs keeps its whole tree")
     assert.is_false(GSE.GUI.EditorTabsHidden(), "never chosen: the tabs show, and the full tree leaves them showing")
     options.EditorFullTree = false
@@ -241,17 +241,17 @@ describe("the Editor's tabs", function()
     assert.is_true(GSE.GUI.EditorTabsHidden())
     assert.is_true(whole(), "no tab to turn the tree by")
     local defaults = assert(readSource("GSE/API/InitialOptions.lua"):match("\nfunction GSE%.SetDefaultOptions%(%)\n(.-)\nend\n"))
-    assert.truthy(defaults:find("    GSEOptions.EditorFullTree = true\n", 1, true), "a new install starts on the full tree")
+    assert.truthy(defaults:find("    GSE.GSEOptions.EditorFullTree = true\n", 1, true), "a new install starts on the full tree")
     assert.falsy(defaults:find("EditorFullTree = false", 1, true))
-    assert.truthy(defaults:find("    GSEOptions.HideEditorTabs = nil\n", 1, true), "and with the tabs, which a reset puts back")
+    assert.truthy(defaults:find("    GSE.GSEOptions.HideEditorTabs = nil\n", 1, true), "and with the tabs, which a reset puts back")
     assert.falsy(defaults:find("HideEditorTabs = true", 1, true))
     -- Nothing run on an upgrade touches either, so an install from before
     -- the tabs keeps no value: the full tree, and the tabs.
     local oneoff = readSource("GSE/API/OneOffEvents.lua")
     assert.falsy(oneoff:find("EditorFullTree", 1, true))
     assert.falsy(oneoff:find("HideEditorTabs", 1, true))
-    local options_lua = readSource("GSE_Options/Options.lua")
-    assert.truthy(options_lua:find("local function GetValue() return GSEOptions.EditorFullTree ~= false end", 1, true))
+    local options_lua = readSource("GSE/Options/Options.lua")
+    assert.truthy(options_lua:find("local function GetValue() return GSE.GSEOptions.EditorFullTree ~= false end", 1, true))
     assert.truthy(options_lua:find("GSEOptions.EditorFullTree = value and true or false\n"
       .. "                if GSE.GUI and GSE.GUI.RefreshEditorTabsHidden then GSE.GUI.RefreshEditorTabsHidden() end", 1, true))
   end)
@@ -261,7 +261,7 @@ describe("the Editor's tabs", function()
     local apply = assert(editor:match("\nfunction GSE%.GUI%.ApplyEditorTabsHidden%(editframe%)\n(.-)\nend\n"), "ApplyEditorTabsHidden not found")
     local options = {}
     local GSE = { GUI = {} }
-    GSE.GUI.EditorTabsHidden = assert(compile("local GSEOptions = ...\nreturn function()\n" .. hiddenFn .. "\nend"))(options)
+    GSE.GUI.EditorTabsHidden = assert(compile("local GSE = ...\nreturn function()\n" .. hiddenFn .. "\nend"))({ GSEOptions = options })
     local run = assert(compile("local GSE = ...\nreturn function(editframe)\n" .. apply .. "\nend"))(GSE)
     local shown, insets = {}, nil
     local w = { tabRoom = 36, tabButtons = {}, frame = { SetClampRectInsets = function(_, l, r) insets = { l, r } end } }
@@ -276,7 +276,7 @@ describe("the Editor's tabs", function()
     assert.are.same({ sequences = false, bindings = false }, shown)
     assert.are.same({ 10, 0 }, insets)
     assert.truthy(editor:find("    editframe.tabRoom = room\n    GSE.GUI.ApplyEditorTabsHidden(editframe)\nend\n", 1, true), "as the tabs are made")
-    local options_lua = readSource("GSE_Options/Options.lua")
+    local options_lua = readSource("GSE/Options/Options.lua")
     assert.truthy(options_lua:find("GSEOptions.HideEditorTabs = value and true or nil\n"
       .. "                if GSE.GUI and GSE.GUI.RefreshEditorTabsHidden then GSE.GUI.RefreshEditorTabsHidden() end", 1, true),
       "the setting turns every open editor at once")
@@ -299,7 +299,7 @@ describe("the Editor's tabs", function()
     set(w, "sequences", true)
     assert.are.same({ "All Sequences", "All", false }, box)
     local native = readSource("GSE_GUI/NativeUI.lua")
-    assert.truthy(native:find("        GSEOptions.filterList[allKey] = self:GetChecked() and true or false\n", 1, true))
+    assert.truthy(native:find("        GSE.GSEOptions.filterList[allKey] = self:GetChecked() and true or false\n", 1, true))
     assert.truthy(native:find("    navWindow.GSESetAllCheckbox = function(text, key, default)\n        allSeqCheckbox:SetShown(text ~= nil)\n", 1, true))
     local enUS = readSource("GSE/Localization/ModL_enUS.lua")
     assert.truthy(enUS:find('\nL["All Variables"] = true\n', 1, true))
@@ -330,8 +330,9 @@ describe("the Editor's tabs", function()
     local body = assert(editor:match("\nfunction GSE%.GUI%.TreeShowsVariable%(classid%)\n(.-)\nend\n"), "TreeShowsVariable not found")
     local options = {}
     local hidden = false
-    local shows = assert(compile("local GSE, GSEOptions = ...\nreturn function(classid)\n" .. body .. "\nend"))(
-      { GetCurrentClassID = function() return 4 end, GUI = { EditorTreeWhole = function() return hidden end } }, options)
+    local shows = assert(compile("local GSE = ...\nreturn function(classid)\n" .. body .. "\nend"))(
+      { GetCurrentClassID = function() return 4 end, GUI = { EditorTreeWhole = function() return hidden end },
+        GSEOptions = options })
     assert.is_true(shows(8), "never chosen: all of them, as before the box was theirs")
     options.filterList = { AllVariables = false }
     assert.is_false(shows(8))
@@ -651,9 +652,9 @@ describe("the Editor's tabs", function()
   -- the old toolbar /gse should open the editor").
   describe("with the toolbar gone", function()
     local ADDONS = { "GSE", "GSE_GUI", "GSE_Utils", "GSE_Options", "GSE_LDB", "GSE_QoL" }
-    local FILES = { "GSE/API/Events.lua", "GSE/API/InitialOptions.lua", "GSE_Utils/Utils.lua", "GSE_Utils/Appearance.lua",
-      "GSE_Options/Options.lua", "GSE_GUI/Editor.lua", "GSE_GUI/Editor_Tree.lua", "GSE_GUI/NativeUI.lua",
-      "GSE_LDB/LDBProvider.lua", "GSE_QoL/QoL.lua" }
+    local FILES = { "GSE/API/Events.lua", "GSE/API/InitialOptions.lua", "GSE/Utils/Utils.lua", "GSE/Utils/Appearance.lua",
+      "GSE/Options/Options.lua", "GSE_GUI/Editor.lua", "GSE_GUI/Editor_Tree.lua", "GSE_GUI/NativeUI.lua",
+      "GSE/LDB/LDBProvider.lua", "GSE_QoL/QoL.lua" }
 
     it("the toolbar's file is not there and is not loaded", function()
       assert.is_nil(io.open("GSE_GUI/Menu.lua", "r"))
@@ -672,7 +673,7 @@ describe("the Editor's tabs", function()
     end)
 
     it("/gse opens the Editor", function()
-      local utils = readSource("GSE_Utils/Utils.lua")
+      local utils = readSource("GSE/Utils/Utils.lua")
       local s = assert(utils:find("            -- /gse opens the Editor.", 1, true))
       local slash = utils:sub(s, s + 2600)
       assert.truthy(slash:find("            if GSE.ShowSequences then GSE.ShowSequences() end\n        end\n    end\nend\n", 1, true))
@@ -685,7 +686,7 @@ describe("the Editor's tabs", function()
     -- reload to its last state").
     it("the Editor still comes back after a reload when it was left open", function()
       local events = readSource("GSE/API/Events.lua")
-      assert.truthy(events:find("    local editorOpts = not GSE.isEmpty(GSEOptions.frameLocations) and GSEOptions.frameLocations.sequenceeditor\n"
+      assert.truthy(events:find("    local editorOpts = not GSE.isEmpty(GSE.GSEOptions.frameLocations) and GSE.GSEOptions.frameLocations.sequenceeditor\n"
         .. "    if editorOpts and editorOpts.open then\n"
         .. "        C_Timer.After(0, function() GSE.CheckGUI() end)\n"
         .. "    end\nend\n", 1, true))
@@ -694,7 +695,7 @@ describe("the Editor's tabs", function()
     end)
 
     it("the options have no rows for it", function()
-      local options = readSource("GSE_Options/Options.lua")
+      local options = readSource("GSE/Options/Options.lua")
       assert.is_nil(options:find('L["Toolbar"]', 1, true))
       assert.is_nil(options:find("GSE Toolbar Scale", 1, true))
       assert.is_nil(options:find("menuLocked", 1, true))

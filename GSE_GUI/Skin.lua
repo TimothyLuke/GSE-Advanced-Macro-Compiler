@@ -399,7 +399,7 @@ end
 -- pick). When the user has explicitly chosen "NATIVE" or "MODERN", we install
 -- the no-op provider so an installed ElvUI/EllesmereUI is ignored and GSE paints
 -- its own native/modern look. GSE.GetEffectiveSkinMode lives in
--- GSE_Utils/Appearance.lua (GSE_GUI depends on GSE_Utils, so it is available).
+-- GSE/Utils/Appearance.lua (GSE_GUI depends on GSE, so it is available).
 local function selectProvider()
     local effectiveMode = GSE.GetEffectiveSkinMode and GSE.GetEffectiveSkinMode() or "NATIVE"
     local provider

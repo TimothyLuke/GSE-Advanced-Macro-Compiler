@@ -1,4 +1,4 @@
--- The GSE Action Bar in WoW's Edit Mode (GSE_Actionbar/EditMode.lua): each bar
+-- The GSE Action Bar in WoW's Edit Mode (GSE/Actionbar/EditMode.lua): each bar
 -- is registered with LibEditMode, its place kept per Edit Mode layout, and
 -- copied, renamed or dropped with the layout.
 --
@@ -49,8 +49,7 @@ describe("GSE Action Bar in Edit Mode", function()
 
   local function load(withLib)
     lem = withLib and fakeLEM() or nil
-    local saved = { LibStub = _G.LibStub, hooksecurefunc = _G.hooksecurefunc, CopyTable = _G.CopyTable,
-      GSE_Actionbar_Initialize = _G.GSE_Actionbar_Initialize }
+    local saved = { LibStub = _G.LibStub, hooksecurefunc = _G.hooksecurefunc, CopyTable = _G.CopyTable }
     for k in pairs(HUD) do saved[k] = _G[k] end
     _G.LibStub = function(name, silent)
       assert(name == "LibEditMode" and silent)
@@ -66,7 +65,7 @@ describe("GSE Action Bar in Edit Mode", function()
     -- keys were one setting for every bar, and the bars had a lock.
     options = { Spacing = 4, ShowEmpty = true, ShowKeys = true, Locked = true,
       Bars = { { Visibility = "SHOW", Scale = 1, PerRow = 12 }, { Visibility = "HIDE", Scale = 1, PerRow = 12 } } }
-    _G.GSEOptions = { ActionBar = options }
+    local gseOptions = { ActionBar = options }
     refreshed = 0
     ns = {
       deferred = {},
@@ -75,13 +74,16 @@ describe("GSE Action Bar in Edit Mode", function()
       Refresh = function() refreshed = refreshed + 1 end,
       SetEditing = function(open) ns.editing = open end,
       GSE = {
+        GSEOptions = gseOptions,
         L = setmetatable({}, { __index = function(_, k) return k end }),
       },
     }
     -- The bar's sizes, settings and line arithmetic come from Bootstrap.lua.
-    assert(loadfile("GSE_Actionbar/Bootstrap.lua"))("GSE_Actionbar", ns)
-    assert(loadfile("GSE_Actionbar/EditMode.lua"))("GSE_Actionbar", ns)
-    ns.deferred[1]()
+    -- The module's files take GSE from `...` and their table from GSE.Module.
+    ns.GSE.Module = function() return ns end
+    assert(loadfile("GSE/Actionbar/Bootstrap.lua"))("GSE", ns.GSE)
+    assert(loadfile("GSE/Actionbar/EditMode.lua"))("GSE", ns.GSE)
+    for _, fn in ipairs(ns.deferred) do fn() end
     ns.Options()
     -- Put back what other specs see. The settings read Blizzard's names as
     -- they are built, so those can go too.
@@ -229,14 +231,15 @@ describe("GSE Action Bar in Edit Mode", function()
   end
 
   it("loads LibEditMode on every client, before the bar", function()
-    local toc = readSource("GSE_Actionbar/GSE_Actionbar.toc")
+    -- The Action Bar is a module of GSE (GSE/Actionbar), its files in GSE's TOC.
+    local toc = readSource("GSE/GSE.toc")
     local lib = toc:find("\nLib\\LibEditMode\\embed.xml\n", 1, true)
     assert.truthy(lib)
-    assert.truthy(lib < toc:find("\nBootstrap.lua\n", 1, true))
-    assert.truthy(toc:find("\nActionBar.lua\nEditMode.lua\n", 1, true))
+    assert.truthy(lib < toc:find("\nActionbar\\Bootstrap.lua\n", 1, true))
+    assert.truthy(toc:find("\nActionbar\\ActionBar.lua\nActionbar\\EditMode.lua\n", 1, true))
     -- Not in git, as GSE's other libraries: the packager fetches it. Externals
-    -- land at .release/GSE/<key>, and GSE_Actionbar sits at .release/GSE/GSE_Actionbar
-    -- -- a GSE/ prefix would bury the library inside the GSE addon instead.
-    assert.truthy(readSource(".pkgmeta"):find("\n  GSE_Actionbar/Lib/LibEditMode:\n", 1, true))
+    -- land at .release/GSE/<key> and GSE/GSE moves to GSE, so it goes in with
+    -- GSE's other libraries.
+    assert.truthy(readSource(".pkgmeta"):find("\n  GSE/Lib/LibEditMode:\n", 1, true))
   end)
 end)

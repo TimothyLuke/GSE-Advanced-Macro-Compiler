@@ -196,12 +196,12 @@ describe("Delta fork updates", function()
   end
   local function act(macro) return { Type = "Action", type = "macro", macro = macro } end
   -- Through _G on purpose. busted runs the spec chunk in a proxy environment,
-  -- so a bare `GSEDeltas = ...` here is written somewhere SequenceDelta.lua --
+  -- so a bare `GSE.GSEDeltas = ...` here is written somewhere SequenceDelta.lua --
   -- required into the outer environment -- cannot see, and every call reads a
-  -- nil GSEDeltas and bails. run51 shares _G, so it passed there and only
+  -- nil GSE.GSEDeltas and bails. run51 shares _G, so it passed there and only
   -- busted showed it. Reads still resolve normally through the proxy.
   local function fork(blob, base, edited)
-    _G.GSEDeltas = { pid1 = { b = blob, t = "sequence", src = "pid1",
+    GSE.GSEDeltas = { pid1 = { b = blob, t = "sequence", src = "pid1",
       d = GSE.EncodeDelta(GSE.DiffDelta(base, edited)) } }
   end
 
@@ -220,7 +220,7 @@ describe("Delta fork updates", function()
         assert.are.equal("/cast [mod:alt] Alpha", out.Versions[1].Actions[1].macro)
         assert.is_nil(out.Versions[1].Actions[2], "the author's new block waits")
         assert.are.equal(b2, GSE.PendingDeltaUpdate("pid1"), "and is parked")
-        assert.are.equal(blob("v1", v1), GSEDeltas.pid1.b, "base not moved yet")
+        assert.are.equal(blob("v1", v1), GSE.GSEDeltas.pid1.b, "base not moved yet")
       end)
     end)
 
@@ -229,7 +229,7 @@ describe("Delta fork updates", function()
         local v1 = seq({ act("/cast [mod:shift] Alpha") })
         local b1 = blob("v1", v1)
         fork(b1, v1, seq({ act("/cast [mod:alt] Alpha") }))
-        GSEDeltas.pid1.pending = "!GSE3!+stale"
+        GSE.GSEDeltas.pid1.pending = "!GSE3!+stale"
         GSE.ApplyStoredDeltaFork(v1, b1)
         assert.is_nil(GSE.PendingDeltaUpdate("pid1"))
       end)
@@ -262,8 +262,8 @@ describe("Delta fork updates", function()
           "the author's new action arrived")
         assert.are.equal("v2", merged.MetaData.Notes, "the author's other changes arrived")
         assert.are.equal(0, #conflicts)
-        assert.are.equal(b2, GSEDeltas.pid1.b, "rebased onto the new blob")
-        assert.is_nil(GSEDeltas.pid1.pending, "park cleared")
+        assert.are.equal(b2, GSE.GSEDeltas.pid1.b, "rebased onto the new blob")
+        assert.is_nil(GSE.GSEDeltas.pid1.pending, "park cleared")
       end)
     end)
 
@@ -329,10 +329,10 @@ describe("Delta fork updates", function()
         local v1 = seq({ act("/cast Alpha") })
         local b1 = blob("v1", v1)
         fork(b1, v1, seq({ act("/cast Mine") }))
-        local d1 = GSEDeltas.pid1.d
+        local d1 = GSE.GSEDeltas.pid1.d
         assert.is_nil(GSE.RebaseDeltaFork("pid1", "!GSE3!+never-registered"))
-        assert.are.equal(b1, GSEDeltas.pid1.b)
-        assert.are.equal(d1, GSEDeltas.pid1.d)
+        assert.are.equal(b1, GSE.GSEDeltas.pid1.b)
+        assert.are.equal(d1, GSE.GSEDeltas.pid1.d)
         assert.is_nil(GSE.RebaseDeltaFork("nosuchpid", b1))
         assert.is_nil(GSE.RebaseDeltaFork(nil, b1))
       end)
@@ -404,7 +404,7 @@ describe("Delta fork updates", function()
 
     it("says nothing when there is no fork", function()
       withStubs(function()
-        _G.GSEDeltas = {}
+        GSE.GSEDeltas = {}
         assert.is_nil(GSE.DescribeForkChanges("pid1"))
         assert.is_nil(GSE.DescribeForkChanges(nil))
       end)
@@ -438,7 +438,7 @@ describe("Delta fork updates", function()
       withStubs(function(blob)
         local merged, conflicts = clashed(blob)
         GSE.ResolveForkConflict("pid1", merged, conflicts[1].path, conflicts[1].field)
-        assert.is_nil(GSEDeltas.pid1.conflicts, "the last one clears the list")
+        assert.is_nil(GSE.GSEDeltas.pid1.conflicts, "the last one clears the list")
         assert.is_nil(GSE.DescribeForkChanges("pid1").conflicts)
       end)
     end)
@@ -454,8 +454,8 @@ describe("Delta fork updates", function()
 
         local first = conflicts[1]
         GSE.ResolveForkConflict("pid1", merged, first.path, first.field)
-        assert.are.equal(1, #GSEDeltas.pid1.conflicts, "only the decided one goes")
-        assert.are.equal(first.path ~= GSEDeltas.pid1.conflicts[1].path, true,
+        assert.are.equal(1, #GSE.GSEDeltas.pid1.conflicts, "only the decided one goes")
+        assert.are.equal(first.path ~= GSE.GSEDeltas.pid1.conflicts[1].path, true,
           "and it is the other one that remains")
       end)
     end)
@@ -466,7 +466,7 @@ describe("Delta fork updates", function()
         assert.is_false(GSE.ResolveForkConflict("pid1", merged, "v1/99", conflicts[1].field))
         assert.is_false(GSE.ResolveForkConflict("pid1", merged, conflicts[1].path, "nosuchfield"))
         assert.is_false(GSE.ResolveForkConflict("nosuchpid", merged, conflicts[1].path, conflicts[1].field))
-        assert.are.equal(1, #GSEDeltas.pid1.conflicts, "nothing was consumed")
+        assert.are.equal(1, #GSE.GSEDeltas.pid1.conflicts, "nothing was consumed")
       end)
     end)
 
@@ -564,10 +564,10 @@ describe("Delta fork updates", function()
       withStubs(function(blob)
         local v1 = seq({ act("/cast [mod:shift] Alpha") })
         fork(blob("v1", v1), v1, seq({ act("/cast [mod:alt] Alpha") }))
-        assert.is_not_nil(GSEDeltas.pid1)
+        assert.is_not_nil(GSE.GSEDeltas.pid1)
         -- What the server sends back: the edit, unsealed.
         assert.is_true(GSE.ForgetDeltaFork("pid1"))
-        assert.is_nil(GSEDeltas.pid1)
+        assert.is_nil(GSE.GSEDeltas.pid1)
       end)
     end)
 
@@ -576,13 +576,13 @@ describe("Delta fork updates", function()
         local v1 = seq({ act("/cast Alpha") })
         fork(blob("v1", v1), v1, seq({ act("/cast Beta") }))
         assert.is_true(GSE.ForgetDeltaFork({ MetaData = { PlatformID = "pid1" } }))
-        assert.is_nil(GSEDeltas.pid1)
+        assert.is_nil(GSE.GSEDeltas.pid1)
       end)
     end)
 
     it("leaves a fork alone when there is nothing to forget", function()
       withStubs(function()
-        _G.GSEDeltas = {}
+        GSE.GSEDeltas = {}
         assert.is_false(GSE.ForgetDeltaFork("pid1"))
         assert.is_false(GSE.ForgetDeltaFork(nil))
         assert.is_false(GSE.ForgetDeltaFork({}))

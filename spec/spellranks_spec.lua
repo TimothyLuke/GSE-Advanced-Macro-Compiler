@@ -91,7 +91,7 @@ describe("Spell ranks", function()
   end)
 
   before_each(function()
-    _G.GSESpellCache = {enUS = {}}
+    GSE.GSESpellCache = {enUS = {}}
     known = {}
     learn(116, 205, 837, 6807, 100)
   end)

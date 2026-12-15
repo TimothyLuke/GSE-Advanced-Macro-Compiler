@@ -40,7 +40,7 @@ describe(
         end
         -- RenameSequence walks the per-character actionbar overrides and
         -- checks combat before touching the in-game macro.
-        _G.GSE_C = _G.GSE_C or {}
+        GSE.GSE_C = GSE.GSE_C or {}
         if not _G.InCombatLockdown then
           _G.InCombatLockdown = function() return false end
         end
@@ -49,14 +49,14 @@ describe(
 
     before_each(
       function()
-        _G.GSERepackQueue = {}
-        _G.GSEStore = nil; GSE.LoadStore()
+        GSE.GSERepackQueue = {}
+        GSE.GSEStore = nil; GSE.LoadStore()
         GSE.Library[1] = {}
       end
     )
 
     -- A real sealed blob is a string with the packed prefix. The mock's
-    -- EncodeMessage returns tables, so a string in GSESequences is unambiguous
+    -- EncodeMessage returns tables, so a string in GSE.GSESequences is unambiguous
     -- evidence about which branch ran.
     local SEALED = "!GSE3!+1SEALEDBLOBSTANDIN"
 
@@ -104,7 +104,7 @@ describe(
             local seq = protectedSeq("Prot")
             store("Prot", SEALED)
             GSE.ReplaceSequence(1, "id-Prot", seq)
-            local req = _G.GSERepackQueue["sequence:1:Prot"]
+            local req = GSE.GSERepackQueue["sequence:1:Prot"]
             assert.is_not_nil(req)
             assert.equals("pid-Prot", req.platformId)
             assert.equals("edit-needs-repack", req.reason)
@@ -130,7 +130,7 @@ describe(
             local seq = ownSeq("Mine")
             GSE.ReplaceSequence(1, "id-Mine", seq)
             assert.is_not_nil(body("Mine"))
-            assert.is_nil(_G.GSERepackQueue["sequence:1:Mine"])
+            assert.is_nil(GSE.GSERepackQueue["sequence:1:Mine"])
           end
         )
 
@@ -226,7 +226,7 @@ describe(
                         GSE.Library[1]["id-Old"] = seq
             GSE.RenameSequence(1, "id-Old", "New", seq)
             assert.is_nil(GSE.SequenceEnvelope("id-Old"), "still nothing stored, and nothing written plain")
-            assert.equals("rename-needs-repack", _G.GSERepackQueue["sequence:1:New"].reason)
+            assert.equals("rename-needs-repack", GSE.GSERepackQueue["sequence:1:New"].reason)
           end
         )
 
@@ -259,7 +259,7 @@ describe(
             -- here, so it is reported for the Companion to put right.
             GSE.AuditProtectedAtRest("sequence", 1, "Bare", {"Bare", protectedSeq("Bare")},
               protectedSeq("Bare"))
-            local req = _G.GSERepackQueue["sequence:1:Bare"]
+            local req = GSE.GSERepackQueue["sequence:1:Bare"]
             assert.is_not_nil(req)
             assert.equals("plaintext-at-rest", req.reason)
           end
@@ -271,9 +271,9 @@ describe(
             -- This is what makes the queue self-draining: after the Companion
             -- writes the sealed blob back, the next login removes the entry.
             GSE.AuditProtectedAtRest("sequence", 1, "Bare", nil, protectedSeq("Bare"))
-            assert.is_not_nil(_G.GSERepackQueue["sequence:1:Bare"])
+            assert.is_not_nil(GSE.GSERepackQueue["sequence:1:Bare"])
             GSE.AuditProtectedAtRest("sequence", 1, "Bare", SEALED, protectedSeq("Bare"))
-            assert.is_nil(_G.GSERepackQueue["sequence:1:Bare"])
+            assert.is_nil(GSE.GSERepackQueue["sequence:1:Bare"])
           end
         )
 
@@ -281,7 +281,7 @@ describe(
           "says nothing about the author's own content",
           function()
             GSE.AuditProtectedAtRest("sequence", 1, "Mine", nil, ownSeq("Mine"))
-            assert.is_nil(_G.GSERepackQueue["sequence:1:Mine"])
+            assert.is_nil(GSE.GSERepackQueue["sequence:1:Mine"])
           end
         )
 
@@ -289,12 +289,12 @@ describe(
           "keeps the first sighting's timestamp across repeated logins",
           function()
             GSE.AuditProtectedAtRest("sequence", 1, "Bare", nil, protectedSeq("Bare"))
-            local first = _G.GSERepackQueue["sequence:1:Bare"].stamp
+            local first = GSE.GSERepackQueue["sequence:1:Bare"].stamp
             GSE.AuditProtectedAtRest("sequence", 1, "Bare", nil, protectedSeq("Bare"))
-            assert.equals(first, _G.GSERepackQueue["sequence:1:Bare"].stamp)
+            assert.equals(first, GSE.GSERepackQueue["sequence:1:Bare"].stamp)
             -- and one entry, not two
             local n = 0
-            for _ in pairs(_G.GSERepackQueue) do n = n + 1 end
+            for _ in pairs(GSE.GSERepackQueue) do n = n + 1 end
             assert.equals(1, n)
           end
         )

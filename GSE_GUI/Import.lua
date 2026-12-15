@@ -433,7 +433,7 @@ importframe:SetCallback(
         #GSE.IncomingQueue ..
         " update(s) queued for import. " ..
         "Open the import dialog with " ..
-        (GSEOptions and GSEOptions.CommandColour or "|cFF00FFFF") ..
+        (GSE.GSEOptions and GSE.GSEOptions.CommandColour or "|cFF00FFFF") ..
         "/gse import|r " ..
         "or click the Import button in the GSE menu."
       )
@@ -521,7 +521,7 @@ local function processCollection(payload, host, room, done)
       local chkbox = UI:Create("CheckBox")
       local label = k
       if GSE.FindSequenceId(k) then
-        label = label .. GSEOptions.COMMENT .. " (" .. L["Already Known"] .. ") " .. Statics.StringReset
+        label = label .. GSE.GSEOptions.COMMENT .. " (" .. L["Already Known"] .. ") " .. Statics.StringReset
       end
       chkbox:SetLabel(label)
       chkbox:SetValue(importset["Sequences"][k])
@@ -561,7 +561,7 @@ local function processCollection(payload, host, room, done)
       local chkbox = UI:Create("CheckBox")
       local label = k
       if GSE.Store("variable")[k] then
-        label = label .. GSEOptions.COMMENT .. " (" .. L["Already Known"] .. ") " .. Statics.StringReset
+        label = label .. GSE.GSEOptions.COMMENT .. " (" .. L["Already Known"] .. ") " .. Statics.StringReset
       end
       chkbox:SetLabel(label)
       chkbox:SetValue(importset["Variables"][k])
@@ -606,7 +606,7 @@ local function processCollection(payload, host, room, done)
         GSE.Store("macro")[charKey] = {}
       end
       if GSE.Store("macro")[k] or GSE.Store("macro")[charKey][k] or GetMacroIndexByName(k) then
-        label = label .. GSEOptions.COMMENT .. " (" .. L["Already Known"] .. ") " .. Statics.StringReset
+        label = label .. GSE.GSEOptions.COMMENT .. " (" .. L["Already Known"] .. ") " .. Statics.StringReset
       end
       chkbox:SetLabel(label)
       chkbox:SetValue(importset["Macros"][k])
@@ -737,7 +737,7 @@ end
 -- Return a coloured status tag: "(Update)" if the item already exists, "(New)" if not.
 local function statusTag(exists)
   if exists then
-    return GSEOptions.COMMENT .. " (Update)" .. Statics.StringReset
+    return GSE.GSEOptions.COMMENT .. " (Update)" .. Statics.StringReset
   end
   return "|cff00ff7f (New)|r"
 end

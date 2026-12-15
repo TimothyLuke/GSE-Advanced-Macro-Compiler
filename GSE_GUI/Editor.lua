@@ -19,7 +19,7 @@ local function keywordColor()
     if GSE.IsEllesmereUILoaded and GSE.IsEllesmereUILoaded() then
         return 1, 1, 1, 1
     end
-    return GSE.GUIGetColour(GSEOptions.KEYWORD)
+    return GSE.GUIGetColour(GSE.GSEOptions.KEYWORD)
 end
 
 local FRAME_DISPLACEMENT = 30
@@ -99,7 +99,7 @@ local FOCUS_HIGH_PROC_BRIGHTNESS = {
 -- resulting row is a fresh table so the FOCUS_HIGH_PROC_TYPES preset values
 -- are never mutated.
 local function GetFocusHighProcConfig()
-    local raw = type(GSEOptions) == "table" and tostring(GSEOptions.FocusHighProc or "PULSE"):upper() or "PULSE"
+    local raw = type(GSE.GSEOptions) == "table" and tostring(GSE.GSEOptions.FocusHighProc or "PULSE"):upper() or "PULSE"
     if FOCUS_HIGH_PROC_LEGACY[raw] then raw = FOCUS_HIGH_PROC_LEGACY[raw] end
     local base = FOCUS_HIGH_PROC_TYPES[raw] or FOCUS_HIGH_PROC_TYPES.PULSE
 
@@ -108,7 +108,7 @@ local function GetFocusHighProcConfig()
     -- where there was none.
     if base.low >= 1.00 then return base end
 
-    local bRaw = type(GSEOptions) == "table" and tostring(GSEOptions.FocusHighProcBrightness or "MEDIUM"):upper() or "MEDIUM"
+    local bRaw = type(GSE.GSEOptions) == "table" and tostring(GSE.GSEOptions.FocusHighProcBrightness or "MEDIUM"):upper() or "MEDIUM"
     local shift = FOCUS_HIGH_PROC_BRIGHTNESS[bRaw]
     if shift == nil then shift = 0.00 end
 
@@ -652,7 +652,7 @@ end
 
 -- Local-changes view.
 --
--- An edit to protected content never reaches GSESequences; it is kept as a
+-- An edit to protected content never reaches GSE.GSESequences; it is kept as a
 -- delta beside it, so the sequence on screen is a reconstruction and nothing
 -- until now said which parts of it were the author's and which were yours.
 -- This renders that answer into the column that already sits beside each block
@@ -673,7 +673,7 @@ local function ForkReportFor(editframe)
 end
 
 local function forkValueText(v)
-    if v == nil then return GSEOptions.UNKNOWN .. L["removed"] .. Statics.StringReset end
+    if v == nil then return GSE.GSEOptions.UNKNOWN .. L["removed"] .. Statics.StringReset end
     if type(v) == "table" then return "{...}" end
     return tostring(v)
 end
@@ -704,12 +704,12 @@ local function LocalChangesText(editframe, version, keyPath)
     local out = {}
     if idx and v then
         if v.added[idx] then
-            out[#out + 1] = GSEOptions.KEYWORD .. L["You added this block."] .. Statics.StringReset
+            out[#out + 1] = GSE.GSEOptions.KEYWORD .. L["You added this block."] .. Statics.StringReset
         end
         for _, e in ipairs(v.blocks[idx] or {}) do
             out[#out + 1] = string.format("%s%s%s: %s  %s>%s  %s",
-                GSEOptions.KEYWORD, tostring(e.field), Statics.StringReset,
-                forkValueText(e.from), GSEOptions.UNKNOWN, Statics.StringReset, forkValueText(e.to))
+                GSE.GSEOptions.KEYWORD, tostring(e.field), Statics.StringReset,
+                forkValueText(e.from), GSE.GSEOptions.UNKNOWN, Statics.StringReset, forkValueText(e.to))
         end
     end
     -- Anything the author changed underneath you, on this block, still waiting
@@ -721,7 +721,7 @@ local function LocalChangesText(editframe, version, keyPath)
     end
     if #clashes > 0 then
         out[#out + 1] = ""
-        out[#out + 1] = GSEOptions.UNKNOWN .. L["The author also changed this"] .. Statics.StringReset
+        out[#out + 1] = GSE.GSEOptions.UNKNOWN .. L["The author also changed this"] .. Statics.StringReset
         for _, c in ipairs(clashes) do
             out[#out + 1] = string.format("%s: %s %s / %s %s", tostring(c.field),
                 L["theirs"], forkValueText(c.theirs), L["yours"], forkValueText(c.ours))
@@ -954,7 +954,7 @@ local function SetMacroCountText(macroEditBox, lenMacro)
     lenMacro = lenMacro or 0
     local text = string.format("%d/%d", lenMacro, MAX_MACRO_BODY)
     if lenMacro > MAX_MACRO_BODY then
-        local prefix = (GSEOptions and GSEOptions.UNKNOWN) or "|cffff5555"
+        local prefix = (GSE.GSEOptions and GSE.GSEOptions.UNKNOWN) or "|cffff5555"
         local suffix = (Statics and Statics.StringReset) or "|r"
         fs:SetText(prefix .. text .. suffix)
     else
@@ -1495,7 +1495,7 @@ local function getActionIconType(action)
 end
 
 -- Treat WoW's default question-mark texture as "not resolved" so callers
--- can re-try later (e.g. after the GSESpellCache picks up an entry) instead
+-- can re-try later (e.g. after the GSE.GSESpellCache picks up an entry) instead
 -- of baking 134400 into action.Icon and considering the icon "done".
 local function notQuestionMark(iconID)
     if iconID and isQuestionMarkIcon(iconID) then return nil end
@@ -1512,9 +1512,9 @@ local function getActionAutoIcon(action)
         -- Cross-class fallback: spell names that fail C_Spell.GetSpellInfo
         -- (because the current character does not know that spell) can
         -- still resolve via the saved-variable name->ID cache.
-        if (not si or not si.iconID) and type(action.spell) == "string" and not tonumber(action.spell) and type(GSESpellCache) == "table" then
+        if (not si or not si.iconID) and type(action.spell) == "string" and not tonumber(action.spell) and type(GSE.GSESpellCache) == "table" then
             local locale = GetLocale and GetLocale() or "enUS"
-            local cachedID = GSESpellCache[locale] and GSESpellCache[locale][action.spell]
+            local cachedID = GSE.GSESpellCache[locale] and GSE.GSESpellCache[locale][action.spell]
             if cachedID then si = GSE.GetSpellInfo(cachedID) end
         end
         return notQuestionMark(si and si.iconID)
@@ -1675,7 +1675,7 @@ local function hydrateActionIcons(actions, scanStats)
     -- Counted apart from changedIcons because these are a DATA migration, not
     -- an icon nicety: icon hydration is deliberately not saved at login (the
     -- user flushes it with /gsesaveallsequences), but a stripped #showtooltip
-    -- has to reach GSESequences or it is redone every session. See
+    -- has to reach GSE.GSESequences or it is redone every session. See
     -- GSE.HydrateClassActionIcons.
     local showTooltipChanges = 0
 
@@ -2034,7 +2034,7 @@ end
 
 -- Slash commands previously defined here (/gsespelliconreset,
 -- /gseiconscan, /gsesaveallsequences) were moved to
--- GSE_Utils/SlashCommands.lua so all GSE native slash commands live
+-- GSE/Utils/SlashCommands.lua so all GSE native slash commands live
 -- together. The handlers still reach back into Editor.lua-owned
 -- functions (GSE.ResetAllSequenceActionIcons, GSE.ScanSequenceActionIcons,
 -- GSE.SaveAllSequenceActionIcons) through the GSE.* namespace.
@@ -2213,13 +2213,13 @@ local function BuildVersionLabel(version, label, excludekey)
 end
 
 function EnsureSequenceEditorRestoreOptions()
-    if GSE.isEmpty(GSEOptions.frameLocations) then
-        GSEOptions.frameLocations = {}
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations) then
+        GSE.GSEOptions.frameLocations = {}
     end
-    if GSE.isEmpty(GSEOptions.frameLocations.sequenceeditor) then
-        GSEOptions.frameLocations.sequenceeditor = {}
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations.sequenceeditor) then
+        GSE.GSEOptions.frameLocations.sequenceeditor = {}
     end
-    return GSEOptions.frameLocations.sequenceeditor
+    return GSE.GSEOptions.frameLocations.sequenceeditor
 end
 
 local function SetSequenceEditorOpenPreference(isOpen, mode)
@@ -2241,11 +2241,11 @@ end
 -- WoW's Options, as the toolbar's button did.
 --
 -- Two settings, each its own (Options, Windows & Layout; Timothy,
--- 2026-11-24). Show the Full Tree (GSEOptions.EditorFullTree): the tree is
+-- 2026-11-24). Show the Full Tree (GSE.GSEOptions.EditorFullTree): the tree is
 -- whole, as it was before the tabs, and a tab opens its part of it rather
 -- than cutting the tree down to it. On unless turned off, for a new install
 -- (GSE/API/InitialOptions.lua) and one from before the tabs alike (Timothy,
--- 2026-12-01). Hide the Editor's Tabs (GSEOptions.HideEditorTabs): off
+-- 2026-12-01). Hide the Editor's Tabs (GSE.GSEOptions.HideEditorTabs): off
 -- unless turned on. The tabs go, and nothing else -- but with no
 -- tab to turn it by, a tree cut down to one part would be all there is, so
 -- the tree is whole then too, and has its Import row.
@@ -2265,7 +2265,7 @@ local EDITOR_TAB_FOLDED_ROOT = { bindings = "KEYBINDINGS\001AO" }
 -- The title over the tree on each.
 local EDITOR_TAB_TITLE = { sequences = "Sequences", variables = "Variables", macros = "Macros", bindings = "Bindings" }
 -- The box under the tree on each: its text, the setting behind it
--- (GSEOptions.filterList) and what that is until chosen. Variables were all
+-- (GSE.GSEOptions.filterList) and what that is until chosen. Variables were all
 -- listed before the box was theirs, so theirs starts ticked. Macros have no
 -- class to filter by, so their tab has no box (Larry, 2026-11-23).
 local EDITOR_TAB_ALL = {
@@ -2275,14 +2275,14 @@ local EDITOR_TAB_ALL = {
 
 --- Whether the Editor's tabs are turned off.
 function GSE.GUI.EditorTabsHidden()
-    return GSEOptions ~= nil and GSEOptions.HideEditorTabs == true
+    return GSE.GSEOptions ~= nil and GSE.GSEOptions.HideEditorTabs == true
 end
 
 --- Whether the tree is whole -- every tab's part in it -- not cut down to
 --- the open tab: unless turned off (never chosen is whole), or the tabs
 --- are off and nothing could turn it.
 function GSE.GUI.EditorTreeWhole()
-    return (GSEOptions ~= nil and GSEOptions.EditorFullTree ~= false) or GSE.GUI.EditorTabsHidden()
+    return (GSE.GSEOptions ~= nil and GSE.GSEOptions.EditorFullTree ~= false) or GSE.GUI.EditorTabsHidden()
 end
 
 --- Whether the tree lists a variable of a class: every class while All
@@ -2290,7 +2290,7 @@ end
 --- whole tree, which has no All Variables box.
 function GSE.GUI.TreeShowsVariable(classid)
     if GSE.GUI.EditorTreeWhole() then return true end
-    local all = GSEOptions and GSEOptions.filterList and GSEOptions.filterList.AllVariables
+    local all = GSE.GSEOptions and GSE.GSEOptions.filterList and GSE.GSEOptions.filterList.AllVariables
     if all == nil or all then return true end
     classid = tonumber(classid) or 0
     return classid == 0 or classid == GSE.GetCurrentClassID()
@@ -2354,7 +2354,7 @@ end
 -- pointer that clicked one is on the other.
 local PAGE_CORNER_ICON = { size = 28, right = 55, top = 11 }
 
---- The help page: the guide picture (GSE_Help, loaded when it is asked for),
+--- The help page: the guide picture (GSE/Help, started when it is asked for),
 --- in a group of the pane's own so that it leaves with the page.
 --- back: icon, text (its tooltip) and click, for a button in the page's top
 --- right corner that leads back from it.
@@ -2783,13 +2783,13 @@ function GSE.CreateEditor()
     end
 
 	local function EnsureSequenceEditorLocation()
-		if GSE.isEmpty(GSEOptions.frameLocations) then
-			GSEOptions.frameLocations = {}
+		if GSE.isEmpty(GSE.GSEOptions.frameLocations) then
+			GSE.GSEOptions.frameLocations = {}
 		end
-		if GSE.isEmpty(GSEOptions.frameLocations.sequenceeditor) then
-			GSEOptions.frameLocations.sequenceeditor = {}
+		if GSE.isEmpty(GSE.GSEOptions.frameLocations.sequenceeditor) then
+			GSE.GSEOptions.frameLocations.sequenceeditor = {}
 		end
-		local se = GSEOptions.frameLocations.sequenceeditor
+		local se = GSE.GSEOptions.frameLocations.sequenceeditor
 		-- Apply the saved Editor Scroll Speed (from the Options slider) to
 		-- NativeUI's live runtime variable. Without this, the slider value
 		-- only applies when the Options panel itself triggers EnsureSequenceEditorOptions
@@ -3374,7 +3374,7 @@ function GSE.CreateEditor()
                         string.format(L["Sequence Name %s is in Use. Please choose a different name."], SequenceName)
                     )
                     editframe.nameeditbox:SetText(
-                        GSEOptions.UNKNOWN .. editframe.nameeditbox:GetText() .. Statics.StringReset
+                        GSE.GSEOptions.UNKNOWN .. editframe.nameeditbox:GetText() .. Statics.StringReset
                     )
                     editframe.nameeditbox:SetFocus()
                     return false
@@ -3427,7 +3427,7 @@ function GSE.CreateEditor()
     local treeContainer = UI:Create("GSE-TreeGroup")
     treeContainer:SetFullHeight(true)
     treeContainer:SetFullWidth(true)
-    local seTreeWidth = GSEOptions.frameLocations and GSEOptions.frameLocations.sequenceeditor and GSEOptions.frameLocations.sequenceeditor.treeWidth
+    local seTreeWidth = GSE.GSEOptions.frameLocations and GSE.GSEOptions.frameLocations.sequenceeditor and GSE.GSEOptions.frameLocations.sequenceeditor.treeWidth
     if seTreeWidth then
         treeContainer:SetTreeWidth(seTreeWidth, true)
     end
@@ -3770,10 +3770,10 @@ function GSE.CreateEditor()
         local scrollRestore = editframe.pendingScrollRestore
         editframe.pendingScrollRestore = nil
         -- Layout batching kill switch, the sibling of the widget pool one:
-        -- `/gse layoutbatch off`, stored in GSEOptions. Was a loose global that
+        -- `/gse layoutbatch off`, stored in GSE.GSEOptions. Was a loose global that
         -- had to be re-set after every /reload and existed nowhere in the
         -- addon's own surface.
-        local batchLayout = not (GSEOptions and GSEOptions.NoLayoutBatch)
+        local batchLayout = not (GSE.GSEOptions and GSE.GSEOptions.NoLayoutBatch)
         if batchLayout and UI and UI.SuspendLayout then UI:SuspendLayout() end
         -- Paired with the report in finishDraw. Same reasoning as ManageTree's:
         -- block count and elapsed time are what turn "the editor freezes" into a
@@ -3879,7 +3879,7 @@ function GSE.CreateEditor()
                 -- Master toggle: explicit false disables tinting globally.
                 -- nil / true (the default) leaves it enabled, so existing
                 -- saved-variable files without this key behave like before.
-                if GSEOptions and GSEOptions.FocusHighlightTint == false then
+                if GSE.GSEOptions and GSE.GSEOptions.FocusHighlightTint == false then
                     tint:Hide()
                     return
                 end
@@ -3918,7 +3918,7 @@ function GSE.CreateEditor()
             -- spell proc. Uses WoW's native AnimationGroup (driven by the render
             -- thread) rather than OnUpdate so it's efficient and pauses
             -- automatically when hidden. The low-alpha bound is driven by the
-            -- GSEOptions.FocusHighProc dropdown (Off/Low/Medium/High); alpha
+            -- GSE.GSEOptions.FocusHighProc dropdown (Off/Low/Medium/High); alpha
             -- values are read each Play so the dropdown takes effect live.
             local pulse = overlay:CreateAnimationGroup()
             pulse:SetLooping("REPEAT")
@@ -5911,7 +5911,7 @@ function GSE.CreateEditor()
                     local charcount
                     if compiledLen > 255 then
                         charcount = string.format(
-                            GSEOptions.UNKNOWN .. L["%s/255 Characters Used"] .. Statics.StringReset,
+                            GSE.GSEOptions.UNKNOWN .. L["%s/255 Characters Used"] .. Statics.StringReset,
                             compiledLen
                         )
                     else
@@ -6881,7 +6881,7 @@ function GSE.CreateEditor()
 
                     -- Mirror the deletion into the Library display cache so the
                     -- tree drops the version node immediately, before any Save
-                    -- (GSESequences is only written on explicit Save). The tree is
+                    -- (GSE.GSESequences is only written on explicit Save). The tree is
                     -- built from GSE.Library, not editframe.Sequence, so without
                     -- this the deleted version lingered until save. Same approach
                     -- as the New Version handler and the drag-reorder handler.
@@ -6998,7 +6998,7 @@ function GSE.CreateEditor()
         local FORK_SPACER = 59
         local forkMeta = (editframe.Sequence and editframe.Sequence.MetaData) or {}
         local forkPid = forkMeta.PlatformID or (editframe.Sequence and editframe.Sequence.PlatformID)
-        local hasFork = forkPid and type(GSEDeltas) == "table" and type(GSEDeltas[forkPid]) == "table"
+        local hasFork = forkPid and type(GSE.GSEDeltas) == "table" and type(GSE.GSEDeltas[forkPid]) == "table"
         -- `rebuildTree` only for the actions that change the SEQUENCE. Toggling
         -- the local-changes view changes which text the preview column renders
         -- and nothing else -- no name, no version list, no fork state -- so
@@ -8728,8 +8728,8 @@ function GSE.ShowSequences(existing)
     -- visible and must survive this test. It never did -- classID is the
     -- player's class, never 0 -- so the last sequence you opened was silently
     -- dropped whenever it was a Global one.
-    local showingAllClasses = GSEOptions and GSEOptions.filterList and GSEOptions.filterList[Statics.All]
-    local showingGlobal = GSEOptions and GSEOptions.filterList and GSEOptions.filterList[Statics.Global]
+    local showingAllClasses = GSE.GSEOptions and GSE.GSEOptions.filterList and GSE.GSEOptions.filterList[Statics.All]
+    local showingGlobal = GSE.GSEOptions and GSE.GSEOptions.filterList and GSE.GSEOptions.filterList[Statics.Global]
     if lastSequencePath and not showingAllClasses then
         local parts = {("\001"):split(lastSequencePath)}
         local pathClass = parts[2] and tostring(parts[2]) or ""
@@ -8994,7 +8994,7 @@ function GSE.GUILoadEditor(editor, key, recordedstring)
         sequence = seq[2]
     end
     -- An edit to protected content is stored as a delta over the sealed blob,
-    -- never written back into GSESequences, so the stored blob is only ever the
+    -- never written back into GSE.GSESequences, so the stored blob is only ever the
     -- BASE. Storage's two load paths already prefer the reconstruction; the
     -- editor has to as well, or every open hands back the pristine original and
     -- the user's edit looks like it was never saved.

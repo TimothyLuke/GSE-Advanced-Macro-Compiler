@@ -43,7 +43,7 @@ describe("empty action buttons on the classic clients", function()
   before_each(function()
     combat, executed, released = false, {}, {}
     _G.GSE = { GameMode = 2, ShowsEmptyButtons = showsEmpty }
-    _G.GSEOptions = {}
+    GSE.GSEOptions = {}
     _G.InCombatLockdown = function() return combat end
     _G.GSE_FORCE_SHOWGRID_REASON = BIT
     _G.SHOWGRID_EMPTY = "SHOWGRID_EMPTY"
@@ -60,11 +60,11 @@ describe("empty action buttons on the classic clients", function()
 
   it("is for the clients whose default hides them, while the menu is on", function()
     assert.is_true(showsEmpty())
-    _G.GSEOptions.actionBarOverridePopup = true
+    GSE.GSEOptions.actionBarOverridePopup = true
     assert.is_true(showsEmpty())
-    _G.GSEOptions.actionBarOverridePopup = false
+    GSE.GSEOptions.actionBarOverridePopup = false
     assert.is_false(showsEmpty())
-    _G.GSEOptions.actionBarOverridePopup = nil
+    GSE.GSEOptions.actionBarOverridePopup = nil
     for _, mode in ipairs({ 1, 2, 5 }) do
       _G.GSE.GameMode = mode
       assert.is_true(showsEmpty(), "Classic Era, Burning Crusade and Mists")
@@ -122,7 +122,7 @@ describe("empty action buttons on the classic clients", function()
   end)
 
   it("lets go of the ones it showed once the menu is turned off, but not a sequence's button", function()
-    _G.GSEOptions.actionBarOverridePopup = false
+    GSE.GSEOptions.actionBarOverridePopup = false
     _G.ActionButton1 = button({ attributes = { showgrid = BIT } })
     _G.ActionButton2 = button({ attributes = { showgrid = BIT, ["gse-button"] = "seqA" } })
     update()
@@ -153,7 +153,7 @@ describe("empty action buttons on the classic clients", function()
   it("runs at login, when combat ends, and when the menu's switch changes", function()
     assert.truthy(src:find("    loadActionBar()\n    LoadOverrides()\n    GSE.UpdateEmptyButtons()\n", 1, true))
     assert.truthy(src:find("    if actionBarWaiting then GSE.StartActionBar() end\n    LoadOverrides()\n    GSE.UpdateEmptyButtons()\n", 1, true))
-    local fh = assert(io.open("GSE_Options/Options.lua", "r"))
+    local fh = assert(io.open("GSE/Options/Options.lua", "r"))
     local options = fh:read("*a"):gsub("\r\n", "\n")
     fh:close()
     assert.truthy(options:find("setting:SetValueChangedCallback(function() GSE.UpdateEmptyButtons() end)", 1, true))

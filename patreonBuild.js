@@ -49,54 +49,35 @@ function updateToc(path, filename, done) {
   });
 }
 
+// GSE_QoL is the patrons' and stays out of the public package (.pkgmeta
+// `ignore:`). WoW 12.2 caps how many addons load, so it is not an addon of its
+// own in the patron build: its files are copied into the release's GSE folder
+// as the QoL module and listed at the end of GSE.toc, after GSE's own modules
+// (GSE/API/Init.lua starts it with them). GSE_QoL.toc itself is not shipped;
+// it is there for a development install, where GSE_QoL loads as an addon.
+const QOL_FILES = ["Bootstrap.lua", "QoL.lua"];
+
 function addExtras(done) {
-  const srcDir = `./GSE_QoL`;
-  const destDir = `./.release/GSE_QoL`;
-
-  fs.cpSync(srcDir, destDir, { recursive: true });
-  return done();
-}
-
-// GSE_QoL is excluded from the BigWigs packager via .pkgmeta `ignore:`,
-// so its `## Version: @project-version@` token never gets substituted by
-// the packager. addExtras above just cpSync's the source folder (token
-// and all). Here we copy the resolved Version line from GSE/GSE.toc —
-// which BigWigs DID substitute, and which updateToc(GSE) further
-// appended `-PatronBuild` to in this waterfall — onto the QoL toc so
-// patrons get the same versioned suffix as the rest of the bundle.
-function syncQoLVersionFromGSE(done) {
-  const gseTocPath = `./.release/GSE/GSE.toc`;
-  const qolTocPath = `./.release/GSE_QoL/GSE_QoL.toc`;
-  fs.readFile(gseTocPath, "utf8", (err, gseData) => {
+  const destDir = `./.release/GSE/QoL`;
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const file of QOL_FILES) {
+    fs.copyFileSync(`./GSE_QoL/${file}`, `${destDir}/${file}`);
+  }
+  const tocPath = `./.release/GSE/GSE.toc`;
+  fs.readFile(tocPath, "utf8", (err, data) => {
     if (err) {
-      console.log(`[syncQoLVersion] cannot read ${gseTocPath}`);
+      console.log(`[addExtras] cannot read ${tocPath}`);
       return done(err);
     }
-    const versionLine = lines(gseData).find((l) =>
-      l.startsWith("## Version:")
+    const eol = data.includes("\r\n") ? "\r\n" : "\n";
+    const body = data.replace(/(\r\n|\n|\r)+$/, "");
+    const qol = ["", "# QoL: the patrons' (patreonBuild.js)"].concat(
+      QOL_FILES.map((file) => `QoL\\${file}`)
     );
-    if (!versionLine) {
-      return done(new Error(`No "## Version:" line in ${gseTocPath}`));
-    }
-    fs.readFile(qolTocPath, "utf8", (err2, qolData) => {
-      if (err2) {
-        console.log(`[syncQoLVersion] cannot read ${qolTocPath}`);
-        return done(err2);
-      }
-      const qolLines = lines(qolData);
-      const idx = qolLines.findIndex((o) => o.startsWith("## Version:"));
-      if (idx < 0) {
-        return done(new Error(`No "## Version:" line in ${qolTocPath}`));
-      }
-      const cleanedVersion = versionLine.replace(/(\r\n|\n|\r)/gm, "");
-      qolLines[idx] = cleanedVersion;
-      fs.writeFile(qolTocPath, qolLines.join("\n"), (err3) => {
-        if (err3) return done(err3);
-        console.log(
-          `[syncQoLVersion] GSE_QoL.toc Version set to: ${cleanedVersion}`
-        );
-        return done();
-      });
+    fs.writeFile(tocPath, body + eol + qol.join(eol) + eol, (err2) => {
+      if (err2) return done(err2);
+      console.log(`[addExtras] GSE_QoL folded into GSE as GSE/QoL`);
+      return done();
     });
   });
 }
@@ -215,14 +196,8 @@ async.waterfall(
   [
     async.apply(updateToc, "GSE", "GSE"),
     async.apply(updateToc, "GSE_GUI", "GSE_GUI"),
-    async.apply(updateToc, "GSE_LDB", "GSE_LDB"),
-    async.apply(updateToc, "GSE_Utils", "GSE_Utils"),
-    async.apply(updateToc, "GSE_Options", "GSE_Options"),
-    async.apply(updateToc, "GSE_Actionbar", "GSE_Actionbar"),
-    async.apply(updateToc, "GSE_Help", "GSE_Help"),
     deleteExistingZips,
     addExtras,
-    syncQoLVersionFromGSE,
     createArchive,
     publishArchive,
     closeMessage,

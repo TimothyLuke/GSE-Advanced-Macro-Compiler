@@ -1,4 +1,4 @@
--- Dragging off a GSE Action Bar button (GSE_Actionbar/Actions.lua, pickup)
+-- Dragging off a GSE Action Bar button (GSE/Actionbar/Actions.lua, pickup)
 -- follows WoW's own bars: with Lock Action Bars on, only with the Pick Up
 -- Action key held (Shift by default); with the bars unlocked, a plain drag.
 -- Never in combat, and never while the cursor already holds something.
@@ -24,7 +24,7 @@ describe("Dragging off a GSE Action Bar button", function()
   setup(function()
     saved = {}
     for _, name in ipairs(GLOBALS) do saved[name] = _G[name] end
-    local fh = assert(io.open("GSE_Actionbar/Actions.lua", "r"))
+    local fh = assert(io.open("GSE/Actionbar/Actions.lua", "r"))
     local src = fh:read("*a"):gsub("\r\n", "\n"):gsub("\r", "\n")
     fh:close()
     local body = assert(src:match("\nlocal function pickup%(button%)\n(.-)\nend\n"), "pickup not found")

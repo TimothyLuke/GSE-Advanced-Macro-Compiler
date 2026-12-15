@@ -1,25 +1,22 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
 
-local function setup()
-local GSE = ns.GSE
 local Statics = GSE.Static
 
 -- ---------------------------------------------------------------------------
--- WoW Macro ↔ GSEMacros bidirectional sync
+-- WoW Macro ↔ GSE.GSEMacros bidirectional sync
 --
--- When GSEOptions.SyncWoWMacros is true:
---   * On login / enable: all WoW macros are imported into GSEMacros.
---   * On UPDATE_MACROS: new or edited WoW macros are reflected in GSEMacros.
+-- When GSE.GSEOptions.SyncWoWMacros is true:
+--   * On login / enable: all WoW macros are imported into GSE.GSEMacros.
+--   * On UPDATE_MACROS: new or edited WoW macros are reflected in GSE.GSEMacros.
 --   * On CompanionImportEncoded (MACRO): already handled — GSE.UpdateMacro
 --     calls CreateMacro/EditMacro so incoming site changes write to WoW.
---   * When a macro disappears from WoW: its GSEMacros entry is removed (only
+--   * When a macro disappears from WoW: its GSE.GSEMacros entry is removed (only
 --     for macros we added via sync, tracked in syncTrackedNames below).
 -- ---------------------------------------------------------------------------
 
 local MAX_GLOBAL_MACROS = GSE.GetMaxAccountMacros() or 120
 
--- Names of macros this module has added to GSEMacros, per store. Used to
+-- Names of macros this module has added to GSE.GSEMacros, per store. Used to
 -- detect deletions without accidentally removing Companion-installed macros
 -- that may not exist locally on this character.
 local syncTrackedNames = { account = {}, character = {} }
@@ -47,13 +44,13 @@ local function captureWoWMacros()
     return account, character
 end
 
---- The GSEMacros bucket holding this character's macros -- the same one
+--- The GSE.GSEMacros bucket holding this character's macros -- the same one
 -- GSE.ManageMacros reads back, because both go through CharacterMacroBucket.
 local function characterBucket()
     return GSE.CharacterMacroBucket(true)
 end
 
---- Reflect one set of WoW macros into one GSEMacros store.
+--- Reflect one set of WoW macros into one GSE.GSEMacros store.
 --
 -- Through GSE.SnapshotMacro, which never writes over a managed macro -- its
 -- source lives in GSE and WoW holds only what it compiles to -- and for any
@@ -81,14 +78,14 @@ local function syncInto(store, current, tracked)
     end
 end
 
---- Diff current WoW macros against GSEMacros and apply additions, updates,
+--- Diff current WoW macros against GSE.GSEMacros and apply additions, updates,
 -- and removals for macros this module is tracking.
 --
 -- Character macros go to the character's bucket, never to account level. At
 -- account level they uploaded without category "p", and came back down
 -- through GSE.ImportMacro into General Macros on every character.
 function GSE.SyncWoWMacrosToGSE()
-    if not GSEOptions.SyncWoWMacros then return end
+    if not GSE.GSEOptions.SyncWoWMacros then return end
 
     local account, character = captureWoWMacros()
     syncInto(GSE.Store("macro"), account, syncTrackedNames.account)
@@ -97,7 +94,7 @@ end
 
 --- Perform a full initial import of all WoW macros (called on enable or login).
 function GSE.SyncAllWoWMacros()
-    if not GSEOptions.SyncWoWMacros then return end
+    if not GSE.GSEOptions.SyncWoWMacros then return end
     -- Reset tracking so we correctly manage any macros from a previous session.
     syncTrackedNames = { account = {}, character = {} }
     GSE.SyncWoWMacrosToGSE()
@@ -109,7 +106,7 @@ function GSE.SyncAllWoWMacros()
 end
 
 -- ---------------------------------------------------------------------------
--- Hook ManageMacros so every UPDATE_MACROS event also syncs WoW → GSEMacros.
+-- Hook ManageMacros so every UPDATE_MACROS event also syncs WoW → GSE.GSEMacros.
 -- UpdateMacro already unregisters/re-registers UPDATE_MACROS around its own
 -- CreateMacro/EditMacro calls, so this hook will not fire for GSE-initiated
 -- WoW macro writes — only for external changes from /macro.
@@ -129,10 +126,8 @@ loginFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 loginFrame:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-        if GSEOptions.SyncWoWMacros then
+        if GSE.GSEOptions.SyncWoWMacros then
             C_Timer.After(5, GSE.SyncAllWoWMacros)
         end
     end
 end)
-end
-table.insert(ns.deferred, setup)

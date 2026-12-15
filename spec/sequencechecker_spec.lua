@@ -1,7 +1,7 @@
 -- Tests for GSE.ScanMacrosForErrors() and GSE.FixSequenceStructure()
 -- Run with: busted spec/sequencechecker_spec.lua
 
--- IndentationLib is a WoW addon loaded before GSE_Utils/Utils.lua in-game.
+-- IndentationLib is a WoW addon loaded before GSE/Utils/Utils.lua in-game.
 -- It must be a true global before Utils.lua is require()d.
 IndentationLib = {
   tokens = {
@@ -26,7 +26,7 @@ describe(
       function()
         require("../spec/mockGSE")
         require("../GSE/API/Statics")
-        require("../GSE/API/InitialOptions")   -- sets GSEOptions, GSE.OOCQueue
+        require("../GSE/API/InitialOptions")   -- sets GSE.GSEOptions, GSE.OOCQueue
         require("../GSE/API/StringFunctions")  -- provides GSE.UnEscapeString
         require("../GSE/API/CharacterFunctions")
         require("../GSE/API/Storage")          -- provides GSE.GetContextVersionKeys
@@ -80,10 +80,10 @@ describe(
           table.insert(reloadCalls, true)
         end
 
-        -- GSESequences must exist (indexed 0-13) for the encoding check loop
-        if GSE.LoadStore then _G.GSEStore = nil; GSE.LoadStore() end
+        -- GSE.GSESequences must exist (indexed 0-13) for the encoding check loop
+        if GSE.LoadStore then GSE.GSEStore = nil; GSE.LoadStore() end
 
-        require("../GSE_Utils/Utils")
+        require("../GSE/Utils/Utils")
       end
     )
 
@@ -93,10 +93,10 @@ describe(
         GSE.Library = {}
         for i = 0, 13 do GSE.Library[i] = {} end
 
-        -- GSESequences is normally initialised by Storage.lua; provide a clean
-        -- stub here so the GSESequences encoding-check loop in ScanMacrosForErrors
+        -- GSE.GSESequences is normally initialised by Storage.lua; provide a clean
+        -- stub here so the GSE.GSESequences encoding-check loop in ScanMacrosForErrors
         -- can iterate without error.
-        if GSE.LoadStore then _G.GSEStore = nil; GSE.LoadStore() end
+        if GSE.LoadStore then GSE.GSEStore = nil; GSE.LoadStore() end
 
         GSE.OOCQueue = {}
 

@@ -1,5 +1,5 @@
 -- The manual-reset snippet is secure-environment code stamped onto the button
--- at build time, so it cannot read GSEOptions when it runs. Which form gets
+-- at build time, so it cannot read GSE.GSEOptions when it runs. Which form gets
 -- stamped is decided here, in normal Lua — and the reset itself must keep
 -- working when the announcement is off, which is the part worth a test.
 describe(
@@ -20,15 +20,15 @@ describe(
 
     before_each(
       function()
-        GSEOptions = GSEOptions or {}
-        GSEOptions.MacroResetModifiers = {LeftButton = true}
+        GSE.GSEOptions = GSE.GSEOptions or {}
+        GSE.GSEOptions.MacroResetModifiers = {LeftButton = true}
       end
     )
 
     it(
       "is silent by default (#1991)",
       function()
-        GSEOptions.AnnounceMacroReset = false
+        GSE.GSEOptions.AnnounceMacroReset = false
         local snippet = GSE.GetMacroResetImplementation()
         assert.is_nil(snippet:find("print%("))
       end
@@ -37,7 +37,7 @@ describe(
     it(
       "still resets to step 1 when the announcement is off",
       function()
-        GSEOptions.AnnounceMacroReset = false
+        GSE.GSEOptions.AnnounceMacroReset = false
         local snippet = GSE.GetMacroResetImplementation()
         assert.is_not_nil(snippet:find("SetAttribute%('step', 1%)"))
         assert.is_not_nil(snippet:find('GetMouseButtonClicked%(%) == "LeftButton"'))
@@ -47,7 +47,7 @@ describe(
     it(
       "announces when the option is turned on",
       function()
-        GSEOptions.AnnounceMacroReset = true
+        GSE.GSEOptions.AnnounceMacroReset = true
         local snippet = GSE.GetMacroResetImplementation()
         assert.is_not_nil(snippet:find("print%("))
         assert.is_not_nil(snippet:find("SetAttribute%('step', 1%)"))
@@ -57,7 +57,7 @@ describe(
     it(
       "treats a nil option as off, not as an error",
       function()
-        GSEOptions.AnnounceMacroReset = nil
+        GSE.GSEOptions.AnnounceMacroReset = nil
         local snippet = GSE.GetMacroResetImplementation()
         assert.is_nil(snippet:find("print%("))
       end
@@ -66,8 +66,8 @@ describe(
     it(
       "emits nothing at all when no reset modifier is configured",
       function()
-        GSEOptions.MacroResetModifiers = {}
-        GSEOptions.AnnounceMacroReset = true
+        GSE.GSEOptions.MacroResetModifiers = {}
+        GSE.GSEOptions.AnnounceMacroReset = true
         assert.equals("", GSE.GetMacroResetImplementation())
       end
     )
@@ -75,8 +75,8 @@ describe(
     it(
       "combines several modifiers into one condition",
       function()
-        GSEOptions.MacroResetModifiers = {LeftButton = true, Alt = true}
-        GSEOptions.AnnounceMacroReset = false
+        GSE.GSEOptions.MacroResetModifiers = {LeftButton = true, Alt = true}
+        GSE.GSEOptions.AnnounceMacroReset = false
         local snippet = GSE.GetMacroResetImplementation()
         assert.is_not_nil(snippet:find(" and "))
       end

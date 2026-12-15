@@ -19,7 +19,7 @@ end
 
 --- Format the text against the GSE Sequence Spec.
 function GSE.GUIParseText(editbox)
-  if GSEOptions.RealtimeParse then
+  if GSE.GSEOptions.RealtimeParse then
     local text = GSE.UnEscapeString(editbox:GetText())
     local returntext = GSE.TranslateString(text, "STRING", true)
     editbox:SetText(returntext)
@@ -45,7 +45,7 @@ function GSE.CreateToolTip(title, tip, GSEFrame)
   GSEFrame.tooltip = tooltip
   -- A tip that says it all has no title; a title that says it all, no tip.
   if not GSE.isEmpty(title) then
-    tooltip:AddHeadingRow(GSEOptions.TitleColour .. title .. Statics.StringReset)
+    tooltip:AddHeadingRow(GSE.GSEOptions.TitleColour .. title .. Statics.StringReset)
   end
   if not GSE.isEmpty(tip) then
     -- Wrap the text: a QTip cell is as wide as its text, so a long tip ran the

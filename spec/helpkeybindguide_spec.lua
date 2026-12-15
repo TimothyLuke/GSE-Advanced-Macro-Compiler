@@ -1,12 +1,13 @@
--- GSE's in-game help is an AddOn of its own, GSE_Help (Tim, on #2235: "this
+-- GSE's in-game help was an AddOn of its own, GSE_Help (Tim, on #2235: "this
 -- may need to go into its own mod folder eg gse_help so that the user can
 -- choose for it to not be loaded from the addons list or be load on demand so
 -- it doesn't add more to the loading screen"; Larry, 2026-11-22: "start a
 -- gse_help folder and put the help keybind stuff in it").
 --
 -- It holds the keybind guide: one picture of the steps that put a sequence on
--- an action button and a key on it, shown in the Editor's Keybind tab. GSE
--- loads the AddOn the first time help is asked for (GSE.CheckHelp), and the
+-- an action button and a key on it, shown in the Editor's Keybind tab. Since
+-- WoW 12.2 capped how many addons load it is GSE's Help module (GSE/Help),
+-- which GSE starts the first time help is asked for (GSE.CheckHelp), and the
 -- guide is built the first time it is shown.
 local function readSource(path)
   local fh = assert(io.open(path, "rb"), path .. " is missing")
@@ -22,67 +23,56 @@ local function body(src, startText, endText)
   return src:sub(s, e)
 end
 
-describe("GSE_Help, the AddOn GSE's help is in", function()
-  local toc = readSource("GSE_Help/GSE_Help.toc")
+describe("GSE's Help module", function()
+  -- An AddOn of its own until WoW 12.2 capped how many addons load: a folder
+  -- of GSE now, started the first time help is asked for (GSE.CheckHelp).
+  local toc = readSource("GSE/GSE.toc")
 
-  it("is loaded on demand and needs only GSE", function()
-    assert.truthy(toc:find("\n## LoadOnDemand: 1\n", 1, true))
-    assert.truthy(toc:find("\n## Dependencies: GSE\n", 1, true))
-    assert.truthy(toc:find("\n## Version: @project-version@\n", 1, true))
-  end)
-
-  it("is for every client GSE is for", function()
-    local interface = assert(readSource("GSE/GSE.toc"):match("## Interface: [^\n]+\n"))
-    assert.truthy(toc:find(interface, 1, true), "its Interface line is not GSE's")
-  end)
-
-  it("lists files that are there, Bootstrap first", function()
+  it("is listed in GSE's TOC", function()
     local files = {}
     for line in toc:gmatch("[^\n]+") do
-      if line:find("%.lua$") then table.insert(files, line) end
+      local file = line:match("^Help\\(.+%.lua)$")
+      if file then table.insert(files, file) end
     end
-    assert.are.same({ "Bootstrap.lua", "KeybindGuide.lua" }, files)
-    for _, file in ipairs(files) do readSource("GSE_Help/" .. file) end
+    assert.are.same({ "KeybindGuide.lua" }, files)
+    for _, file in ipairs(files) do readSource("GSE/Help/" .. file) end
+    assert.is_nil(io.open("GSE/Help/GSE_Help.toc", "rb"), "it is not an AddOn of its own")
   end)
 
-  it("is packaged beside GSE's other AddOns", function()
-    assert.truthy(readSource(".pkgmeta"):find("\n  GSE/GSE_Help: GSE_Help\n", 1, true))
-    assert.truthy(readSource("patreonBuild.js"):find('async.apply(updateToc, "GSE_Help", "GSE_Help")', 1, true))
-  end)
-
-  it("is handed GSE's table when it loads, and loaded when help is asked for", function()
-    local submodules = body(readSource("GSE/API/Init.lua"), "local SUBMODULES = {", "\n}\n")
-    assert.truthy(submodules:find("\n    GSE_Help = true,\n", 1, true))
+  it("is started when help is asked for, not loaded as an AddOn", function()
     local check = body(readSource("GSE/API/Events.lua"), "function GSE.CheckHelp()", "\nend\n")
-    assert.truthy(check:find('local loaded, reason = C_AddOns.LoadAddOn("GSE_Help")', 1, true))
-    assert.truthy(check:find([[GSE.Print(string.format(L["GSE's help could not be loaded: %s"], tostring(reason)))]], 1, true),
-      "a help AddOn that is off or missing is said in chat")
-    assert.truthy(check:find("    return loaded\n", 1, true))
+    assert.truthy(check:find('local started = GSE.StartModule("Help")', 1, true))
+    assert.is_nil(check:find("LoadAddOn", 1, true))
+    assert.truthy(check:find("    return started\n", 1, true))
     assert.truthy(readSource("GSE/Localization/ModL_enUS.lua"):find([[L["GSE's help could not be loaded: %s"] = true]], 1, true))
+    local startup = body(readSource("GSE/API/Modules.lua"), "local STARTUP_MODULES = {", "}")
+    assert.is_nil(startup:find('"Help"', 1, true), "not at login")
   end)
 
-  it("takes GSE's table once and runs what its files queued", function()
-    local ns, ran = {}, 0
-    assert(loadfile("GSE_Help/Bootstrap.lua"))("GSE_Help", ns)
-    table.insert(ns.deferred, function() ran = ran + 1 end)
-    local gse = {}
-    _G.GSE_Help_Initialize(gse)
-    _G.GSE_Help_Initialize({})
-    assert.are.equal(gse, ns.GSE)
+  it("queues its setup until it is started, and runs it once", function()
+    local gse, ran = { L = {} }, 0
+    assert(loadfile("GSE/API/Modules.lua"))("GSE", gse)
+    assert(loadfile("GSE/Help/KeybindGuide.lua"))("GSE", gse)
+    assert.is_nil(gse.ShowKeybindGuideIn, "nothing runs as the file loads")
+    table.insert(gse.Module("Help").deferred, function() ran = ran + 1 end)
+    assert.is_false(gse.ModuleStarted("Help"))
+    assert.is_true(gse.StartModule("Help"))
+    assert.is_true(gse.StartModule("Help"))
     assert.are.equal(1, ran)
-    _G.GSE_Help_Initialize = nil
+    assert.is_true(gse.ModuleStarted("Help"))
+    assert.are.equal("function", type(gse.ShowKeybindGuideIn))
   end)
 end)
 
 describe("the keybind guide", function()
-  local guide = readSource("GSE_Help/KeybindGuide.lua")
+  local guide = readSource("GSE/Help/KeybindGuide.lua")
   local pixels = tonumber(guide:match("local KEYBIND_GUIDE_PIXELS%s*=%s*(%d+)"))
   local largePixels = tonumber(guide:match("local KEYBIND_GUIDE_LARGE_PIXELS%s*=%s*(%d+)"))
-  local LARGE = "Interface\\AddOns\\GSE_Help\\Assets\\KeybindGuideLarge.png"
+  local LARGE = "Interface\\AddOns\\GSE\\Help\\Assets\\KeybindGuideLarge.png"
 
-  it("shows a picture that ships in GSE_Help, at the size the code says", function()
-    assert.truthy(guide:find('local KEYBIND_GUIDE_TEXTURE = "Interface\\\\AddOns\\\\GSE_Help\\\\Assets\\\\KeybindGuide.png"', 1, true))
-    local fh = assert(io.open("GSE_Help/Assets/KeybindGuide.png", "rb"), "the picture is not in GSE_Help/Assets")
+  it("shows a picture that ships in GSE/Help, at the size the code says", function()
+    assert.truthy(guide:find('local KEYBIND_GUIDE_TEXTURE = "Interface\\\\AddOns\\\\GSE\\\\Help\\\\Assets\\\\KeybindGuide.png"', 1, true))
+    local fh = assert(io.open("GSE/Help/Assets/KeybindGuide.png", "rb"), "the picture is not in GSE/Help/Assets")
     local head = fh:read(24)
     fh:close()
     assert.are.equal("\137PNG\r\n\26\n", head:sub(1, 8))
@@ -95,8 +85,8 @@ describe("the keybind guide", function()
   -- A lit step is drawn from the picture as it was made, a quarter larger
   -- (Larry, 2026-11-23: "can we make the area grow some and bit less fuzzy?").
   it("ships the larger picture a lit step is drawn from, at the size the code says", function()
-    assert.truthy(guide:find('local KEYBIND_GUIDE_LARGE_TEXTURE = "Interface\\\\AddOns\\\\GSE_Help\\\\Assets\\\\KeybindGuideLarge.png"', 1, true))
-    local fh = assert(io.open("GSE_Help/Assets/KeybindGuideLarge.png", "rb"), "the larger picture is not in GSE_Help/Assets")
+    assert.truthy(guide:find('local KEYBIND_GUIDE_LARGE_TEXTURE = "Interface\\\\AddOns\\\\GSE\\\\Help\\\\Assets\\\\KeybindGuideLarge.png"', 1, true))
+    local fh = assert(io.open("GSE/Help/Assets/KeybindGuideLarge.png", "rb"), "the larger picture is not in GSE/Help/Assets")
     local head = fh:read(24)
     fh:close()
     local function be32(at) local a, b, c, d = head:byte(at, at + 3) return ((a * 256 + b) * 256 + c) * 256 + d end
@@ -201,16 +191,14 @@ describe("the keybind guide", function()
       _G.UIParent = { name = "UIParent" }
       _G.GetPhysicalScreenSize = function() return 5120, screenHeight end
 
-      local ns = {}
-      assert(loadfile("GSE_Help/Bootstrap.lua"))("GSE_Help", ns)
-      assert(loadfile("GSE_Help/KeybindGuide.lua"))("GSE_Help", ns)
-      gse = {}
-      _G.GSE_Help_Initialize(gse)
+      local ns = { deferred = {} }
+      gse = { Module = function() return ns end }
+      assert(loadfile("GSE/Help/KeybindGuide.lua"))("GSE", gse)
+      for _, fn in ipairs(ns.deferred) do fn() end
     end)
 
     after_each(function()
       _G.CreateFrame, _G.UIParent, _G.GetPhysicalScreenSize = saved.CreateFrame, saved.UIParent, saved.GetPhysicalScreenSize
-      _G.GSE_Help_Initialize = nil
     end)
 
     it("builds nothing until it is asked for", function()
@@ -226,7 +214,7 @@ describe("the keybind guide", function()
       assert.are.equal(big, frame.parent)
       assert.are.equal(big, frame.fills)
       assert.are.equal(6, frame.level)
-      assert.are.equal("Interface\\AddOns\\GSE_Help\\Assets\\KeybindGuide.png", frame.picture.path)
+      assert.are.equal("Interface\\AddOns\\GSE\\Help\\Assets\\KeybindGuide.png", frame.picture.path)
       local onScreen = frame.picture.width * scale * screenHeight / 768
       assert.is_true(math.abs(onScreen - pixels) < 0.001, "the game would resize the picture: " .. onScreen)
       assert.are.equal(frame.picture.width, frame.picture.height)
@@ -324,7 +312,7 @@ describe("the keybind guide", function()
       local s = frame.picture.width / pixels
       local function near(want, got, what) assert.is_true(math.abs(want - got) < 0.001, what .. ": " .. got) end
       local line, first, second = frame.spots[1], frame.spots[2], frame.spots[3]
-      assert.are.equal("Interface\\AddOns\\GSE_Help\\Assets\\KeybindGuide.png", line.path)
+      assert.are.equal("Interface\\AddOns\\GSE\\Help\\Assets\\KeybindGuide.png", line.path)
       assert.are.equal(LARGE, first.path)
       assert.are.equal(LARGE, second.path)
       for _, spot in ipairs(frame.spots) do
@@ -436,7 +424,7 @@ describe("the keybind guide", function()
     -- sides should go way when small".
     describe("zoomed and dragged", function()
       local cursor, buttonDown, savedCursor, savedButton
-      local SMALL = "Interface\\AddOns\\GSE_Help\\Assets\\KeybindGuide.png"
+      local SMALL = "Interface\\AddOns\\GSE\\Help\\Assets\\KeybindGuide.png"
       local function near(want, got, what) assert.is_true(math.abs(want - got) < 0.001, (what or "") .. ": " .. tostring(got)) end
       local function viewBox()
         local c = frame.picture.coords

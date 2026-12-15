@@ -1,5 +1,5 @@
 -- The GSE Action Bar's keys under another binding's override
--- (GSE_Actionbar/Overrides.lua): GSE does not take the key back, it says in
+-- (GSE/Actionbar/Overrides.lua): GSE does not take the key back, it says in
 -- chat when an override takes a button's key, who took it, and when it is
 -- back.
 --
@@ -7,8 +7,7 @@
 describe("GSE Action Bar keys under an override", function()
   local GLOBALS = { "GetBindingKey", "GetBindingAction", "GetBindingText", "C_Timer", "hooksecurefunc",
     "debugstack", "CreateFrame", "GSEOptions", "SetOverrideBinding", "SetOverrideBindingClick",
-    "SetOverrideBindingSpell", "SetOverrideBindingItem", "SetOverrideBindingMacro", "ClearOverrideBindings",
-    "GSE_Actionbar_Initialize" }
+    "SetOverrideBindingSpell", "SetOverrideBindingItem", "SetOverrideBindingMacro", "ClearOverrideBindings" }
   local ns, printed, timers, bindings, overrides, stack, events, active
 
   -- WoW's bindings: key -> command, and the overrides laid over them, by owner.
@@ -29,7 +28,7 @@ describe("GSE Action Bar keys under an override", function()
     local saved = {}
     for _, name in ipairs(GLOBALS) do saved[name] = _G[name] end
     printed, timers, bindings, overrides, events, active = {}, {}, {}, {}, {}, true
-    stack = "Interface/AddOns/GSE_Actionbar/Overrides.lua:1: in function\n"
+    stack = "Interface/AddOns/GSE/Actionbar/Overrides.lua:1: in function\n"
     _G.GetBindingKey = function(command)
       local keys = {}
       for key, bound in pairs(bindings) do if bound == command then keys[#keys + 1] = key end end
@@ -53,7 +52,7 @@ describe("GSE Action Bar keys under an override", function()
         SetScript = function(self, _, fn) self.onEvent = fn; events.frame = self end,
       }
     end
-    _G.GSEOptions = { ActionBar = options or {}, SkyRidingBinds = {} }
+    local gseOptions = { ActionBar = options or {}, SkyRidingBinds = {} }
     local function lay(owner, _, key, action)
       overrides[owner] = overrides[owner] or {}
       overrides[owner][key] = action
@@ -68,14 +67,17 @@ describe("GSE Action Bar keys under an override", function()
       deferred = {},
       Refresh = function() end,
       GSE = {
+        GSEOptions = gseOptions,
         L = setmetatable({}, { __index = function(_, k) return k end }),
         ActionBarActive = function() return active end,
         Print = function(text) printed[#printed + 1] = text end,
       },
     }
-    assert(loadfile("GSE_Actionbar/Bootstrap.lua"))("GSE_Actionbar", ns)
-    assert(loadfile("GSE_Actionbar/Overrides.lua"))("GSE_Actionbar", ns)
-    ns.deferred[1]()
+    -- The module's files take GSE from `...` and their table from GSE.Module.
+    ns.GSE.Module = function() return ns end
+    assert(loadfile("GSE/Actionbar/Bootstrap.lua"))("GSE", ns.GSE)
+    assert(loadfile("GSE/Actionbar/Overrides.lua"))("GSE", ns.GSE)
+    for _, fn in ipairs(ns.deferred) do fn() end
     -- The hooked override functions stay for the test; the rest goes back.
     local hooked = {}
     for _, name in ipairs({ "SetOverrideBinding", "SetOverrideBindingClick", "ClearOverrideBindings" }) do
@@ -125,7 +127,7 @@ describe("GSE Action Bar keys under an override", function()
 
   it("names GSE's own Skyriding / Vehicle Keybinds when they take the key", function()
     start()
-    GSEOptions.SkyRidingBinds = { [1] = "shift-2" }
+    ns.GSE.GSEOptions.SkyRidingBinds = { [1] = "shift-2" }
     -- Laid from secure code: no call to see.
     overrides.vehicle = { ["SHIFT-2"] = "CLICK ActionButton1:LeftButton" }
     events.frame.onEvent(events.frame, "UPDATE_BINDINGS")
@@ -169,9 +171,9 @@ describe("GSE Action Bar keys under an override", function()
     start()
     assert.is_true(events.UPDATE_BINDINGS)
     assert.is_true(events.PLAYER_ENTERING_WORLD)
-    local fh = assert(io.open("GSE_Actionbar/GSE_Actionbar.toc", "r"))
+    local fh = assert(io.open("GSE/GSE.toc", "r"))
     local toc = fh:read("*a"):gsub("\r\n", "\n"):gsub("\r", "\n")
     fh:close()
-    assert.truthy(toc:find("\nActionBar.lua\nEditMode.lua\nOverrides.lua\n", 1, true))
+    assert.truthy(toc:find("\nActionbar\\ActionBar.lua\nActionbar\\EditMode.lua\nActionbar\\Overrides.lua", 1, true))
   end)
 end)

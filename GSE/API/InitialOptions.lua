@@ -6,108 +6,108 @@ if type(GSE.DebugProfile) == "function" then GSE.DebugProfile("End Patrons") end
 local MODERN_CUSTOM_COLOR_DEFAULT = {r = 0.00, g = 0.44, b = 0.87}
 
 function GSE.resetMacroResetModifiers()
-    GSEOptions.MacroResetModifiers = {}
-    GSEOptions.MacroResetModifiers["LeftButton"] = false
-    GSEOptions.MacroResetModifiers["RightButton"] = false
-    GSEOptions.MacroResetModifiers["MiddleButton"] = false
-    GSEOptions.MacroResetModifiers["Button4"] = false
-    GSEOptions.MacroResetModifiers["Button5"] = false
-    GSEOptions.MacroResetModifiers["LeftAlt"] = false
-    GSEOptions.MacroResetModifiers["RightAlt"] = false
-    GSEOptions.MacroResetModifiers["Alt"] = false
-    GSEOptions.MacroResetModifiers["LeftControl"] = false
-    GSEOptions.MacroResetModifiers["RightControl"] = false
-    GSEOptions.MacroResetModifiers["Control"] = false
-    GSEOptions.MacroResetModifiers["LeftShift"] = false
-    GSEOptions.MacroResetModifiers["RightShift"] = false
-    GSEOptions.MacroResetModifiers["Shift"] = false
-    GSEOptions.MacroResetModifiers["LeftAlt"] = false
-    GSEOptions.MacroResetModifiers["RightAlt"] = false
-    GSEOptions.MacroResetModifiers["AnyMod"] = false
+    GSE.GSEOptions.MacroResetModifiers = {}
+    GSE.GSEOptions.MacroResetModifiers["LeftButton"] = false
+    GSE.GSEOptions.MacroResetModifiers["RightButton"] = false
+    GSE.GSEOptions.MacroResetModifiers["MiddleButton"] = false
+    GSE.GSEOptions.MacroResetModifiers["Button4"] = false
+    GSE.GSEOptions.MacroResetModifiers["Button5"] = false
+    GSE.GSEOptions.MacroResetModifiers["LeftAlt"] = false
+    GSE.GSEOptions.MacroResetModifiers["RightAlt"] = false
+    GSE.GSEOptions.MacroResetModifiers["Alt"] = false
+    GSE.GSEOptions.MacroResetModifiers["LeftControl"] = false
+    GSE.GSEOptions.MacroResetModifiers["RightControl"] = false
+    GSE.GSEOptions.MacroResetModifiers["Control"] = false
+    GSE.GSEOptions.MacroResetModifiers["LeftShift"] = false
+    GSE.GSEOptions.MacroResetModifiers["RightShift"] = false
+    GSE.GSEOptions.MacroResetModifiers["Shift"] = false
+    GSE.GSEOptions.MacroResetModifiers["LeftAlt"] = false
+    GSE.GSEOptions.MacroResetModifiers["RightAlt"] = false
+    GSE.GSEOptions.MacroResetModifiers["AnyMod"] = false
 end
 
 function GSE.SetDefaultOptions()
-    GSEOptions.saveAllMacrosLocal = true
-    GSEOptions.initialised = true
-    GSEOptions.deleteOrphansOnLogout = false
-    GSEOptions.debug = false
-    GSEOptions.sendDebugOutputToChat = nil
-    GSEOptions.sendDebugOutputToChatWindow = false
-    GSEOptions.sendDebugOutputToDebugOutput = false
-    GSEOptions.setDefaultIconQuestionMark = true
-    GSEOptions.TitleColour = "|cFFFF0000"
-    GSEOptions.AuthorColour = "|cFF00D1FF"
-    GSEOptions.CommandColour = "|cFF00FF00"
-    GSEOptions.NormalColour = "|cFFFFFFFF"
-    GSEOptions.EmphasisColour = "|cFFFFFF00"
-    GSEOptions.KEYWORD = "|cff88bbdd"
-    GSEOptions.UNKNOWN = "|cffff6666"
-    GSEOptions.CONCAT = "|cffcc7777"
-    GSEOptions.NUMBER = "|cffffaa00"
-    GSEOptions.STRING = "|cff888888"
-    GSEOptions.COMMENT = "|cff55cc55"
-    GSEOptions.EQUALS = "|cffccddee"
-    GSEOptions.STANDARDFUNCS = "|cff55ddcc"
-    GSEOptions.WOWSHORTCUTS = "|cffddaaff"
-    GSEOptions.overflowPersonalMacros = false
+    GSE.GSEOptions.saveAllMacrosLocal = true
+    GSE.GSEOptions.initialised = true
+    GSE.GSEOptions.deleteOrphansOnLogout = false
+    GSE.GSEOptions.debug = false
+    GSE.GSEOptions.sendDebugOutputToChat = nil
+    GSE.GSEOptions.sendDebugOutputToChatWindow = false
+    GSE.GSEOptions.sendDebugOutputToDebugOutput = false
+    GSE.GSEOptions.setDefaultIconQuestionMark = true
+    GSE.GSEOptions.TitleColour = "|cFFFF0000"
+    GSE.GSEOptions.AuthorColour = "|cFF00D1FF"
+    GSE.GSEOptions.CommandColour = "|cFF00FF00"
+    GSE.GSEOptions.NormalColour = "|cFFFFFFFF"
+    GSE.GSEOptions.EmphasisColour = "|cFFFFFF00"
+    GSE.GSEOptions.KEYWORD = "|cff88bbdd"
+    GSE.GSEOptions.UNKNOWN = "|cffff6666"
+    GSE.GSEOptions.CONCAT = "|cffcc7777"
+    GSE.GSEOptions.NUMBER = "|cffffaa00"
+    GSE.GSEOptions.STRING = "|cff888888"
+    GSE.GSEOptions.COMMENT = "|cff55cc55"
+    GSE.GSEOptions.EQUALS = "|cffccddee"
+    GSE.GSEOptions.STANDARDFUNCS = "|cff55ddcc"
+    GSE.GSEOptions.WOWSHORTCUTS = "|cffddaaff"
+    GSE.GSEOptions.overflowPersonalMacros = false
     -- Editor spell translation; see GSE.ShouldTranslateLive(). false (default) =
     -- translate/colour live as you type while editing; true = always defer to
     -- focus-loss, to reduce editor lag on older machines. Exposed as the "Delayed
     -- Spell Translations" checkbox under Options > Tools & Diagnostics. Read live
     -- by the editor, so no reload is needed.
-    GSEOptions.DelayedSpellTranslations = false
+    GSE.GSEOptions.DelayedSpellTranslations = false
     -- Legacy flag for the old AceGUI parser (GSE.GUIParseText); superseded by
     -- DelayedSpellTranslations above and otherwise unused.
-    GSEOptions.RealtimeParse = false
-    GSEOptions.ActiveSequenceVersions = {}
-    GSEOptions.DisabledSequences = {}
-    GSEOptions.DebugModules = {}
-    GSEOptions.shownew = true
+    GSE.GSEOptions.RealtimeParse = false
+    GSE.GSEOptions.ActiveSequenceVersions = {}
+    GSE.GSEOptions.DisabledSequences = {}
+    GSE.GSEOptions.DebugModules = {}
+    GSE.GSEOptions.shownew = true
     -- Announce a manual sequence reset in chat. Off by default (#1991): the
     -- user pressed the reset themselves, so the message is noise unless they
     -- are actively checking whether a reset binding fires.
-    GSEOptions.AnnounceMacroReset = false
+    GSE.GSEOptions.AnnounceMacroReset = false
 
-    GSEOptions.DebugModules[Statics.DebugModules["Translator"]] = false
-    GSEOptions.DebugModules[Statics.DebugModules["Editor"]] = false
-    GSEOptions.DebugModules[Statics.DebugModules["Viewer"]] = false
-    GSEOptions.DebugModules[Statics.DebugModules["Storage"]] = false
-    GSEOptions.DebugModules[Statics.DebugModules[Statics.SourceTransmission]] = false
-    GSEOptions.DebugModules[Statics.DebugModules["API"]] = false
-    GSEOptions.DebugModules[Statics.DebugModules["GUI"]] = false
-    GSEOptions.DebugModules[Statics.DebugModules["Versions"]] = false
-    GSEOptions.DebugModules[Statics.DebugModules["Startup"]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules["Translator"]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules["Editor"]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules["Viewer"]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules["Storage"]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules[Statics.SourceTransmission]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules["API"]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules["GUI"]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules["Versions"]] = false
+    GSE.GSEOptions.DebugModules[Statics.DebugModules["Startup"]] = false
 
-    GSEOptions.filterList = {}
-    GSEOptions.filterList[Statics.Spec] = true
-    GSEOptions.filterList[Statics.Class] = true
-    GSEOptions.filterList[Statics.All] = true
-    GSEOptions.filterList[Statics.Global] = true
-    GSEOptions.autoCreateMacroStubsClass = true
-    GSEOptions.autoCreateMacroStubsGlobal = false
-    GSEOptions.resetOOC = true
-    GSEOptions.DefaultDisabledMacroIcon = "Interface\\Icons\\INV_MISC_BOOK_08"
-    GSEOptions.CreateGlobalButtons = false
-    GSEOptions.HideLoginMessage = false
-    GSEOptions.DebugPrintModConditionsOnKeyPress = false
-    GSEOptions.showGSEUsers = false
-    GSEOptions.showGSEoocqueue = true
-    GSEOptions.UseVerboseExportFormat = false
-    GSEOptions.DefaultImportAction = "MERGE"
-    GSEOptions.DefaultHumanReadableExportFormat = true
-    GSEOptions.PromptSample = true
-    GSEOptions.msClickRate = 250
-    GSEOptions.showMiniMap = {
+    GSE.GSEOptions.filterList = {}
+    GSE.GSEOptions.filterList[Statics.Spec] = true
+    GSE.GSEOptions.filterList[Statics.Class] = true
+    GSE.GSEOptions.filterList[Statics.All] = true
+    GSE.GSEOptions.filterList[Statics.Global] = true
+    GSE.GSEOptions.autoCreateMacroStubsClass = true
+    GSE.GSEOptions.autoCreateMacroStubsGlobal = false
+    GSE.GSEOptions.resetOOC = true
+    GSE.GSEOptions.DefaultDisabledMacroIcon = "Interface\\Icons\\INV_MISC_BOOK_08"
+    GSE.GSEOptions.CreateGlobalButtons = false
+    GSE.GSEOptions.HideLoginMessage = false
+    GSE.GSEOptions.DebugPrintModConditionsOnKeyPress = false
+    GSE.GSEOptions.showGSEUsers = false
+    GSE.GSEOptions.showGSEoocqueue = true
+    GSE.GSEOptions.UseVerboseExportFormat = false
+    GSE.GSEOptions.DefaultImportAction = "MERGE"
+    GSE.GSEOptions.DefaultHumanReadableExportFormat = true
+    GSE.GSEOptions.PromptSample = true
+    GSE.GSEOptions.msClickRate = 250
+    GSE.GSEOptions.showMiniMap = {
         hide = true
     }
-    GSEOptions.showCurrentSpells = true
+    GSE.GSEOptions.showCurrentSpells = true
     -- forgetLastSequenceOnLogout: when true, PLAYER_LOGOUT wipes the editor's
-    -- "where was I" state (GSEOptions.frameLocations.sequenceeditor's
+    -- "where was I" state (GSE.GSEOptions.frameLocations.sequenceeditor's
     -- lastSequencePath / lastSequencePathByClass / lastNodeByArea) so the next session
     -- opens the editor fresh instead of reopening the last node. Off keeps the
     -- existing restore behaviour. Within a session the state is still tracked,
     -- so closing and reopening the editor still returns you to where you were.
-    GSEOptions.forgetLastSequenceOnLogout = false
+    GSE.GSEOptions.forgetLastSequenceOnLogout = false
     -- EditorFullTree and HideEditorTabs: the full tree and the Editor's
     -- tabs, both on. This function runs for a new install and for
     -- /gse resetoptions, which is why the tabs are put back here too. An
@@ -115,15 +115,15 @@ function GSE.SetDefaultOptions()
     -- means the same -- the full tree and the tabs (GSE_GUI, Editor.lua,
     -- GSE.GUI.EditorTreeWhole and GSE.GUI.EditorTabsHidden) (Timothy,
     -- 2026-12-01).
-    GSEOptions.EditorFullTree = true
-    GSEOptions.HideEditorTabs = nil
+    GSE.GSEOptions.EditorFullTree = true
+    GSE.GSEOptions.HideEditorTabs = nil
     -- FocusHighlightTint: master toggle for the 10%-opacity rail-color fill
     -- on the currently-focused block. When false, only the proc-pulsed
     -- border lines remain; when true, the block's empty areas (outside the
     -- macro edit box, which has its own opaque backdrop) get a soft tint
     -- in the rail color. Independent from FocusHighProc / Brightness — the
     -- tint is constant, not animated.
-    GSEOptions.FocusHighlightTint = true
+    GSE.GSEOptions.FocusHighlightTint = true
     -- FocusHighProc: proc-style animation TYPE on the four border lines around
     -- the focused Loop/Action block in the editor. Each type bakes its own
     -- alpha range, cycle duration and smoothing curve so users can pick a
@@ -132,7 +132,7 @@ function GSE.SetDefaultOptions()
     -- "FLASH" (sharp fast), "THROB" (slow heavy), "BREATHE" (slow gentle),
     -- "STROBE" (very fast). Border colors are hard-coded per action type and
     -- are NOT changed by this option.
-    GSEOptions.FocusHighProc = "PULSE"
+    GSE.GSEOptions.FocusHighProc = "PULSE"
     -- FocusHighProcBrightness: dimming intensity modifier applied on top of
     -- whichever proc TYPE is selected above. Shifts the low-alpha bound of
     -- the animation — LOW raises it (subtler swing), MEDIUM uses the type's
@@ -140,19 +140,19 @@ function GSE.SetDefaultOptions()
     -- clamped to [0.05, 0.95] so no combination can render the border fully
     -- invisible or freeze it solid. Valid values: "LOW", "MEDIUM" (default),
     -- "HIGH". Has no effect when FocusHighProc is "OFF".
-    GSEOptions.FocusHighProcBrightness = "MEDIUM"
-    GSEOptions.OOCQueueDelay = 7
+    GSE.GSEOptions.FocusHighProcBrightness = "MEDIUM"
+    GSE.GSEOptions.OOCQueueDelay = 7
     GSE.resetMacroResetModifiers()
-    GSEOptions.frameLocations = {
+    GSE.GSEOptions.frameLocations = {
         sequenceeditor = {height = 800, width = 800, treeWidth = 165}
     }
-    GSEOptions.SyncWoWMacros = false
-    -- Skin selection: GSEOptions.SkinMode ("NATIVE"/"MODERN"/"ADDON"); the
+    GSE.GSEOptions.SyncWoWMacros = false
+    -- Skin selection: GSE.GSEOptions.SkinMode ("NATIVE"/"MODERN"/"ADDON"); the
     -- default is AUTO, represented by leaving it unset (nil). See the migration
-    -- below and GSE_Utils/Appearance.lua:GSE.GetEffectiveSkinMode.
-    GSEOptions.UseModernClassColors = false
-    GSEOptions.UseModernCustomColor = false
-    GSEOptions.ModernCustomColor = {
+    -- below and GSE/Utils/Appearance.lua:GSE.GetEffectiveSkinMode.
+    GSE.GSEOptions.UseModernClassColors = false
+    GSE.GSEOptions.UseModernCustomColor = false
+    GSE.GSEOptions.ModernCustomColor = {
         r = MODERN_CUSTOM_COLOR_DEFAULT.r,
         g = MODERN_CUSTOM_COLOR_DEFAULT.g,
         b = MODERN_CUSTOM_COLOR_DEFAULT.b
@@ -161,16 +161,16 @@ function GSE.SetDefaultOptions()
     -- modifier while pressing the GSE sequence button sends an empty
     -- macro and does NOT advance the step — letting the user stall the
     -- rotation without breaking it.
-    GSEOptions.ShiftPause = false
-    GSEOptions.AltPause = false
-    GSEOptions.CtrlPause = false
+    GSE.GSEOptions.ShiftPause = false
+    GSE.GSEOptions.AltPause = false
+    GSE.GSEOptions.CtrlPause = false
 end
 
-if GSE.isEmpty(GSEOptions) then
-    GSEOptions = {}
+if GSE.isEmpty(GSE.GSEOptions) then
+    GSE.GSEOptions = {}
 end
 
-if not GSEOptions.DebugModules then
+if not GSE.GSEOptions.DebugModules then
     GSE.SetDefaultOptions()
 end
 
@@ -184,44 +184,44 @@ end
 -- Debug settings are active" warning. Force the whole set off on every load
 -- unless this build is genuinely a developer build.
 if not GSE.Developer then
-    GSEOptions.debug = false
-    GSEOptions.sendDebugOutputToChatWindow = false
-    GSEOptions.sendDebugOutputToDebugOutput = false
-    if type(GSEOptions.DebugModules) == "table" then
-        for moduleName in pairs(GSEOptions.DebugModules) do
-            GSEOptions.DebugModules[moduleName] = false
+    GSE.GSEOptions.debug = false
+    GSE.GSEOptions.sendDebugOutputToChatWindow = false
+    GSE.GSEOptions.sendDebugOutputToDebugOutput = false
+    if type(GSE.GSEOptions.DebugModules) == "table" then
+        for moduleName in pairs(GSE.GSEOptions.DebugModules) do
+            GSE.GSEOptions.DebugModules[moduleName] = false
         end
     end
 end
 
--- Skin selection migration. The old boolean GSEOptions.UseModernSkin (and the
--- even older GSEOptions.UseElvUISkin before it) is superseded by the tri-state
--- GSEOptions.SkinMode ("NATIVE" / "MODERN" / "ADDON"; nil = AUTO = installed UI
+-- Skin selection migration. The old boolean GSE.GSEOptions.UseModernSkin (and the
+-- even older GSE.GSEOptions.UseElvUISkin before it) is superseded by the tri-state
+-- GSE.GSEOptions.SkinMode ("NATIVE" / "MODERN" / "ADDON"; nil = AUTO = installed UI
 -- addon skin if present, else native). Resolution lives in
--- GSE_Utils/Appearance.lua:GSE.GetEffectiveSkinMode.
-if GSEOptions.SkinMode == nil then
-    if GSEOptions.UseModernSkin == true then
+-- GSE/Utils/Appearance.lua:GSE.GetEffectiveSkinMode.
+if GSE.GSEOptions.SkinMode == nil then
+    if GSE.GSEOptions.UseModernSkin == true then
         -- Preserve users who had explicitly enabled the Modern skin.
-        GSEOptions.SkinMode = "MODERN"
+        GSE.GSEOptions.SkinMode = "MODERN"
     end
     -- UseModernSkin false/nil (and the legacy UseElvUISkin path) leaves SkinMode
     -- nil = AUTO, which keeps "installed provider wins if present" behaviour.
 end
 
-if GSEOptions.UseModernClassColors == nil then
-    GSEOptions.UseModernClassColors = false
+if GSE.GSEOptions.UseModernClassColors == nil then
+    GSE.GSEOptions.UseModernClassColors = false
 end
 
-if GSEOptions.UseModernCustomColor == nil then
-    GSEOptions.UseModernCustomColor = false
+if GSE.GSEOptions.UseModernCustomColor == nil then
+    GSE.GSEOptions.UseModernCustomColor = false
 end
 
-if GSEOptions.UseModernCustomColor == true then
-    GSEOptions.UseModernClassColors = false
+if GSE.GSEOptions.UseModernCustomColor == true then
+    GSE.GSEOptions.UseModernClassColors = false
 end
 
-if type(GSEOptions.ModernCustomColor) ~= "table" then
-    GSEOptions.ModernCustomColor = {
+if type(GSE.GSEOptions.ModernCustomColor) ~= "table" then
+    GSE.GSEOptions.ModernCustomColor = {
         r = MODERN_CUSTOM_COLOR_DEFAULT.r,
         g = MODERN_CUSTOM_COLOR_DEFAULT.g,
         b = MODERN_CUSTOM_COLOR_DEFAULT.b
@@ -236,29 +236,29 @@ end
 -- RegisterMenuUIScaleFrame / ApplyUIScale / ApplyMenuUIScale /
 -- SetFrameScreenPoint / ClampFrameToScreen) used to live here. They are
 -- front-end only -- the macro engine never calls them -- so they now live in
--- GSE_Utils/Appearance.lua, the lowest shared front-end addon. Core retains only
+-- GSE/Utils/Appearance.lua, the lowest shared front-end addon. Core retains only
 -- the saved-variable defaults + migration above.
 
 -- Migrate editor dimensions from old flat keys to frameLocations.sequenceeditor.
 do
-    if GSE.isEmpty(GSEOptions.frameLocations) then
-        GSEOptions.frameLocations = {}
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations) then
+        GSE.GSEOptions.frameLocations = {}
     end
-    if GSE.isEmpty(GSEOptions.frameLocations.sequenceeditor) then
-        GSEOptions.frameLocations.sequenceeditor = {}
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations.sequenceeditor) then
+        GSE.GSEOptions.frameLocations.sequenceeditor = {}
     end
-    local se = GSEOptions.frameLocations.sequenceeditor
-    if GSEOptions.editorHeight and GSE.isEmpty(se.height) then
-        se.height = GSEOptions.editorHeight
-        GSEOptions.editorHeight = nil
+    local se = GSE.GSEOptions.frameLocations.sequenceeditor
+    if GSE.GSEOptions.editorHeight and GSE.isEmpty(se.height) then
+        se.height = GSE.GSEOptions.editorHeight
+        GSE.GSEOptions.editorHeight = nil
     end
-    if GSEOptions.editorWidth and GSE.isEmpty(se.width) then
-        se.width = GSEOptions.editorWidth
-        GSEOptions.editorWidth = nil
+    if GSE.GSEOptions.editorWidth and GSE.isEmpty(se.width) then
+        se.width = GSE.GSEOptions.editorWidth
+        GSE.GSEOptions.editorWidth = nil
     end
-    if GSEOptions.editorTreeWidth and GSE.isEmpty(se.treeWidth) then
-        se.treeWidth = GSEOptions.editorTreeWidth
-        GSEOptions.editorTreeWidth = nil
+    if GSE.GSEOptions.editorTreeWidth and GSE.isEmpty(se.treeWidth) then
+        se.treeWidth = GSE.GSEOptions.editorTreeWidth
+        GSE.GSEOptions.editorTreeWidth = nil
     end
     -- Ensure defaults are always stored explicitly so the sliders always
     -- reflect a real saved value rather than a scattered fallback.
@@ -306,12 +306,12 @@ local function ClampDebugScale(value)
 end
 
 function GSE.GetDebugUIScale()
-    return ClampDebugScale(GSEOptions and GSEOptions.debugUIScale)
+    return ClampDebugScale(GSE.GSEOptions and GSE.GSEOptions.debugUIScale)
 end
 
 function GSE.SetDebugUIScale(value)
-    if not GSEOptions then GSEOptions = {} end
-    GSEOptions.debugUIScale = ClampDebugScale(value)
+    if not GSE.GSEOptions then GSE.GSEOptions = {} end
+    GSE.GSEOptions.debugUIScale = ClampDebugScale(value)
     if GSE.ApplyDebugUIScale then GSE.ApplyDebugUIScale() end
 end
 

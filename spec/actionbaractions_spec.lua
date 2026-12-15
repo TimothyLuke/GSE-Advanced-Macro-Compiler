@@ -1,4 +1,4 @@
--- What a GSE Action Bar button holds (GSE_Actionbar/Actions.lua): a spell,
+-- What a GSE Action Bar button holds (GSE/Actionbar/Actions.lua): a spell,
 -- item, toy, macro or equipment set, taken off the cursor as any action bar
 -- takes it, kept by GSE per character and spec, and cast through the button's
 -- own secure attributes.
@@ -6,12 +6,12 @@
 -- Loaded with a namespace of its own and its setup left queued: only the parts
 -- that need no game run here.
 describe("GSE Action Bar actions", function()
-  local ns
+  local ns, gse
 
   before_each(function()
-    ns = { deferred = {}, GSE = { CurrentSpecKey = function() return "2" end } }
-    assert(loadfile("GSE_Actionbar/Actions.lua"))("GSE_Actionbar", ns)
-    _G.GSE_C = {}
+    ns = { deferred = {} }
+    gse = { CurrentSpecKey = function() return "2" end, Module = function() return ns end, GSE_C = {} }
+    assert(loadfile("GSE/Actionbar/Actions.lua"))("GSE", gse)
     _G.PlayerHasToy = function(id) return id == 900 end
     _G.GetMacroInfo = function(index) return index == 3 and "Pull" or nil end
     _G.C_MountJournal = { GetMountInfoByID = function(id) if id == 7 then return "Horse", 458 end end }
@@ -68,7 +68,7 @@ describe("GSE Action Bar actions", function()
     ns.Actions()[1] = { kind = "spell", id = 100 }
     ns.Actions("1")[1] = { kind = "macro", name = "Pull" }
     assert.are.same({ kind = "spell", id = 100 }, ns.ActionOf({ gseIndex = 1 }))
-    assert.are.same({ kind = "macro", name = "Pull" }, GSE_C.ActionBarActions["1"][1])
+    assert.are.same({ kind = "macro", name = "Pull" }, gse.GSE_C.ActionBarActions["1"][1])
     assert.is_nil(ns.ActionOf({ gseIndex = 2 }))
   end)
 end)

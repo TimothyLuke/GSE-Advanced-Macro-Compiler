@@ -7,7 +7,7 @@
 --
 -- A merge is now kept the way an edit to sealed content is: the sealed body
 -- stays as the base and what the merge changed is stored beside it as a delta
--- fork (GSEDeltas), which the Editor and every load path rebuild it from.
+-- fork (GSE.GSEDeltas), which the Editor and every load path rebuild it from.
 --
 -- Run: busted spec/sealedmerge_spec.lua   /   lua5.1 spec/run51.lua
 describe("a Merge into a sealed sequence", function()
@@ -42,7 +42,7 @@ describe("a Merge into a sealed sequence", function()
     GSE.EnsureSequenceLoaded = function() end
     if not GSE.SendMessage then GSE.SendMessage = function() end end
     _G.GetServerTime = _G.GetServerTime or function() return 1700000000 end
-    require("../GSE_Utils/Utils")
+    require("../GSE/Utils/Utils")
 
     -- The sealed blob decodes to its body; anything else decodes as the mock does.
     saved.DecodeMessage = GSE.DecodeMessage
@@ -69,9 +69,9 @@ describe("a Merge into a sealed sequence", function()
   before_each(function()
     blobs = {}
     pidOnBlob = true
-    _G.GSEStore = nil; GSE.LoadStore()
-    _G.GSERepackQueue = {}
-    _G.GSEDeltas = {}
+    GSE.GSEStore = nil; GSE.LoadStore()
+    GSE.GSERepackQueue = {}
+    GSE.GSEDeltas = {}
     GSE.Library = {[1] = {}}
     GSE.PendingSealedImports = nil
     GSE.Print = function() end
@@ -107,7 +107,7 @@ describe("a Merge into a sealed sequence", function()
     local shown, body = reopen()
     assert.are.same({"/cast Frostbolt", "/cast Ice Lance"}, macros(shown))
     assert.are.equal(SEALED, body, "the sealed body is never rewritten")
-    assert.is_nil(_G.GSERepackQueue["sequence:1:FROST"], "nothing left for the Companion")
+    assert.is_nil(GSE.GSERepackQueue["sequence:1:FROST"], "nothing left for the Companion")
   end)
 
   it("keeps an earlier edit and adds the merge on top of it", function()
@@ -124,7 +124,7 @@ describe("a Merge into a sealed sequence", function()
     local merging = incoming("/cast Ice Lance")
     merging.MetaData.PlatformID = nil
     GSE.OOCPerformMergeAction("MERGE", 1, "id-frost", merging)
-    assert.are.equal("merge-needs-repack", _G.GSERepackQueue["sequence:1:FROST"].reason)
+    assert.are.equal("merge-needs-repack", GSE.GSERepackQueue["sequence:1:FROST"].reason)
     assert.are.equal(SEALED, (select(2, reopen())))
   end)
 end)
