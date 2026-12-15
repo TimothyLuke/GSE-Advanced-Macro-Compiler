@@ -4699,6 +4699,14 @@ local function PCallCreateGSE3Button(spelllist, name, combatReset)
         return
     end
 
+    -- Nothing to cast right now: every block sat in an If that landed on an
+    -- empty side, such as a levelling sequence before its spells are learned.
+    -- One step that does nothing keeps the button built, so its keys and
+    -- action bar overrides stay wired until a recompile finds a spell.
+    if next(spelllist) == nil then
+        spelllist = {{type = "macro", macrotext = ""}}
+    end
+
     for k, v in ipairs(spelllist) do
         if v.type == "macro" then
             spelllist[k].unit = nil

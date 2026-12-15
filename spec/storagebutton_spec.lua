@@ -216,6 +216,35 @@ describe("GSE3 button build", function()
     end)
   end)
 
+  describe("a sequence with nothing to cast right now", function()
+    -- Every block sits in an If that checks a spell is known, and at a low
+    -- level every If lands on an empty side: the compile is an empty list.
+    -- That is a sequence waiting for a spell, not a broken one.
+    it("builds the button without reporting a broken macro", function()
+      local f = build({})
+      assert.equals(1, #frames)
+      assert.equals(f, _G.TESTBUTTON, "the button exists, so a key or an action bar override has something to click")
+    end)
+
+    it("gives the button one step that does nothing", function()
+      local f = build({})
+      assert.equals("macro", f.attrs.type)
+      assert.equals("", f.attrs.macrotext)
+      local steps = flatten((replay(f)))
+      assert.are.same({{type = "macro", macrotext = ""}}, steps)
+      assert.are.same({{type = "macro", macrotext = ""}}, GSE.SequencesExec.TESTBUTTON)
+    end)
+
+    it("drops the old steps when a rebuild compiles to nothing", function()
+      build({spellStep(100), spellStep(200)})
+      local f = _G.TESTBUTTON
+      f.executed = {}
+      build({})
+      assert.are.same({{type = "macro", macrotext = ""}}, flatten((replay(f))))
+      assert.equals("macro", f.attrs.type, "the button no longer casts the spell it held")
+    end)
+  end)
+
   describe("rebuilding an existing button", function()
     -- A rebuild happens in combat-adjacent paths where CreateFrame may be
     -- unavailable, so the existing frame is reused deliberately.
