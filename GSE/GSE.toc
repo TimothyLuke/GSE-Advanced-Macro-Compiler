@@ -1,4 +1,4 @@
-﻿## Interface: 11509, 16001, 20506, 50504, 120107, 120200
+﻿## Interface: 11509, 16001, 16002, 20506, 50504, 120107, 120200
 
 ## Title: |cFFFFFFFFGS|r|cFF00FFFFE|r
 ## Notes: Create Sequence buttons and Macros using powerful API functions.
