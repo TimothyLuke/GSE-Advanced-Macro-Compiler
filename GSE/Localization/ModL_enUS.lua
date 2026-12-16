@@ -1118,3 +1118,4 @@ L["%s (%s) is now on %s. It was on %s."] = true
 L["%s now runs %s."] = true
 -- GSE/API/Init.lua, GSE.RetireOldAddOns: the addons GSE was split into until 12.2
 L["These addons are part of GSE now and have been turned off. Delete their folders from your AddOns folder: %s"] = true
+L["%s has no content, so there is nothing to cast."] = true

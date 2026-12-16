@@ -563,6 +563,16 @@ describe("GSE3 button build", function()
       assert.is_truthy(printed[1]:find("Macro missing for TESTBUTTON", 1, true))
     end)
 
+    it("says a sequence with no steps has no content, rather than calling it broken (#2327)", function()
+      GSE.CreateGSE3Button({}, "TESTBUTTON", false, "TEST-EMPTY-IF")
+      assert.equals(0, #frames)
+      assert.is_nil(_G.TESTBUTTON)
+      assert.is_nil(GSE.SequencesExec.TESTBUTTON)
+      assert.equals(1, #printed)
+      assert.is_truthy(printed[1]:find("TEST-EMPTY-IF has no content", 1, true))
+      assert.is_falsy(printed[1]:find("unable to be programmed", 1, true))
+    end)
+
     it("reports a broken macro instead of erroring out of the caller", function()
       -- A step list with a hole errors inside the build. The pcall is what
       -- keeps one bad sequence from taking down whatever was iterating over

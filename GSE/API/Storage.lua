@@ -4911,6 +4911,10 @@ end
 
 --- Build GSE3 Executable Buttons
 function GSE.CreateGSE3Button(spelllist, name, combatReset, label)
+    if type(spelllist) == "table" and next(spelllist) == nil then
+        GSE.Print(string.format(L["%s has no content, so there is nothing to cast."], label or name), L["Sequence"])
+        return
+    end
     local status, err = pcall(PCallCreateGSE3Button, spelllist, name, combatReset)
     if err or not status then
         GSE.Print(
