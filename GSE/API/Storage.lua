@@ -4842,7 +4842,13 @@ end
 ]==]
 
     gsebutton:Execute(executestring)
-    if combatReset then
+    -- A rebuild keeps the step the button was on. When the new list is shorter
+    -- that step may be gone, and the click handler would error on every press
+    -- reading it, so such a button starts over.
+    local heldStep = tonumber(gsebutton:GetAttribute("step")) or 1
+    local heldIteration = tonumber(gsebutton:GetAttribute("iteration")) or 1
+    local stepGone = (heldIteration - 1) * SECURE_STEPS_PER_ITERATION + heldStep > #compressedsteps
+    if combatReset or stepGone then
         _G[name]:SetAttribute("step", 1)
         _G[name]:SetAttribute("iteration", 1)
     end
