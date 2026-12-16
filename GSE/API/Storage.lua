@@ -3226,6 +3226,20 @@ function GSE.UpdateSequence(id, sequence)
     GSE.EnqueueOOC(vals)
 end
 
+--- Whether a sequence version goes back to step 1 out of combat. Its own Resets
+-- Combat choice in the Editor wins: On (true) or Off (false). With no choice
+-- (Default) it follows the global option.
+function GSE.ResetsOutOfCombat(version)
+    local own
+    if type(version) == "table" and type(version.InbuiltVariables) == "table" then
+        own = version.InbuiltVariables.Combat
+    end
+    if own == true or own == false then
+        return own
+    end
+    return GSE.GetResetOOC() and true or false
+end
+
 --- This function updates the button for an existing sequence.  It is called from the OOC queue
 function GSE.OOCUpdateSequence(id, sequence)
     if GSE.isEmpty(sequence) then
@@ -3249,13 +3263,12 @@ function GSE.OOCUpdateSequence(id, sequence)
         return
     end
 
-    local combatReset = false
+    -- No Combat written here: false is the Editor's Off, and a version with no
+    -- choice of its own has to stay that way to follow the global option.
     if GSE.isEmpty(sequence.InbuiltVariables) then
-        sequence.InbuiltVariables = {["Combat"] = false}
+        sequence.InbuiltVariables = {}
     end
-    if sequence.InbuiltVariables.Combat or GSE.GetResetOOC() then
-        combatReset = true
-    end
+    local combatReset = GSE.ResetsOutOfCombat(sequence)
 
     local compiledTemplate = GSE.CompileTemplate(sequence)
     local actionCount = #compiledTemplate
@@ -4084,7 +4097,6 @@ function GSE.UpdateIcon(self, reseticon)
     local executionseq = GSE.SequencesExec and GSE.SequencesExec[gsebutton]
     local executionAction = executionseq and executionseq[step]
 
-    local reset = self:GetAttribute("combatreset") and self:GetAttribute("combatreset") or false
     -- NOTE: 'X and X(...)' as the RHS of a multiple assignment collapses the call's
     -- return list to a single value, so foundSpell/action were silently always nil.
     -- Capture all three returns inside the existence guard instead.
@@ -4201,9 +4213,6 @@ function GSE.UpdateIcon(self, reseticon)
                 end
             end
         end
-    end
-    if not reset then
-        GSE.UsedSequences[gsebutton] = true
     end
     if GSE.Utils and isFreshSequenceClick then
         GSE.TraceSequence(gsebutton, step, GetDebuggerTraceSpell(action, foundSpell), action and action.blockPath)
@@ -4723,8 +4732,12 @@ local function PCallCreateGSE3Button(spelllist, name, combatReset)
         -- Single registered edge so a keybind advances the step ONCE per press,
         -- not once on down and again on up.
         gsebutton:RegisterForClicks("AnyUp")
-
-        gsebutton:SetAttribute("combatreset", combatReset)
+    end
+    -- Stamped on every build, not only the first: a reset choice changed in
+    -- the Editor or in Options reaches the button with the rebuild it causes.
+    gsebutton:SetAttribute("combatreset", combatReset)
+    if not combatReset then
+        GSE.UsedSequences[name] = nil
     end
     -- Pin the executor to the key-UP edge irrespective of the
     -- ActionButtonUseKeyDown CVar. The action-bar override delegate
