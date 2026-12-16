@@ -1,7 +1,8 @@
 -- GSE's saved variables on the GSE table (GSE/API/SavedVariables.lua). 12.2's
 -- `## PrivateSavedVariables: 1` loads them into GSE's private addon table;
--- every other client keeps them global, so GSE takes them from there as it
--- loads and puts them back at logout.
+-- clients without it keep them global, so GSE takes them from there as it
+-- loads and puts them back at logout. Which it is comes from where WoW put
+-- them, never from the client's version.
 --
 -- Run: busted spec/savedvariables_spec.lua   /   lua5.1 spec/run51.lua
 describe("GSE's saved variables", function()
@@ -9,11 +10,12 @@ describe("GSE's saved variables", function()
     "GSEOptions", "GSEStore", "GSE_C" }
   local saved, frame
 
-  local function load(toc, globals, private)
+  -- toc and project are the client's; GSE must not go by them.
+  local function load(toc, globals, private, project)
     saved = {}
     for _, name in ipairs(GLOBALS) do saved[name] = _G[name] end
     _G.GetBuildInfo = function() return "12.2.0", "1", "Dec 1 2026", toc end
-    _G.WOW_PROJECT_MAINLINE, _G.WOW_PROJECT_ID = 1, 1
+    _G.WOW_PROJECT_MAINLINE, _G.WOW_PROJECT_ID = 1, project or 1
     _G.CreateFrame = function()
       frame = { events = {} }
       function frame:RegisterEvent(event) self.events[event] = true end
@@ -51,11 +53,19 @@ describe("GSE's saved variables", function()
     local gse = load(120200, {}, { GSEStore = store, GSE_C = {} })
     assert.are.equal(store, gse.GSEStore)
     assert.is_true(gse.IsSavedVariablePrivate("GSEStore"))
-    -- Nothing saved yet, on a client with the directive: private.
-    assert.is_true(gse.IsSavedVariablePrivate("GSEOptions"))
-    gse.GSEOptions = { debug = true }
     frame.onEvent(frame, "PLAYER_LOGOUT")
-    assert.is_nil(_G.GSEOptions)
+    assert.is_nil(_G.GSEStore)
+    assert.is_nil(_G.GSE_C)
+    restore()
+  end)
+
+  it("leaves them on the GSE table on a Classic client that has the directive", function()
+    -- 1.60.x (WOW_PROJECT_ID not mainline, TOC 16001) will get it at some point.
+    local store = { v = 1 }
+    local gse = load(16001, {}, { GSEStore = store }, 14)
+    assert.are.equal(store, gse.GSEStore)
+    assert.is_true(gse.IsSavedVariablePrivate("GSEStore"))
+    frame.onEvent(frame, "PLAYER_LOGOUT")
     assert.is_nil(_G.GSEStore)
     restore()
   end)
@@ -68,14 +78,19 @@ describe("GSE's saved variables", function()
     restore()
   end)
 
-  it("are public on a client before 12.2 even when nothing is saved yet", function()
-    local gse = load(50504, {})
-    assert.is_false(gse.IsSavedVariablePrivate("GSEOptions"))
-    gse.GSEOptions = {}
-    gse.WriteBackSavedVariables()
-    assert.are.equal(gse.GSEOptions, _G.GSEOptions)
-    restore()
-  end)
+  for _, client in ipairs({ { 50504, 1 }, { 120200, 1 }, { 16001, 14 } }) do
+    it("saves one with nothing saved yet both ways, on TOC " .. client[1], function()
+      -- No sign which way this client works: keep it on the GSE table and put
+      -- it in the global environment, so WoW saves it either way.
+      local gse = load(client[1], {}, {}, client[2])
+      assert.is_nil(gse.IsSavedVariablePrivate("GSEOptions"))
+      gse.GSEOptions = { debug = true }
+      frame.onEvent(frame, "PLAYER_LOGOUT")
+      assert.are.equal(gse.GSEOptions, rawget(gse, "GSEOptions"))
+      assert.are.equal(gse.GSEOptions, _G.GSEOptions)
+      restore()
+    end)
+  end
 
   it("are every name GSE.toc saves, and the TOC turns the directive on", function()
     local fh = assert(io.open("GSE/GSE.toc", "rb"))
