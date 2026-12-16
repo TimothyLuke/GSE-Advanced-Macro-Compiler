@@ -565,7 +565,7 @@ for _, prefix in ipairs({ "ActionButton", "MultiBarBottomLeftButton", "MultiBarB
     for index = 1, 12 do EMPTY_BUTTON_BAR[prefix .. index] = true end
 end
 function GSE.ShowsEmptyButtons()
-    return GSE.GameMode < 11 and GSEOptions.actionBarOverridePopup ~= false
+    return GSE.GameMode < 11 and GSE.GSEOptions.actionBarOverridePopup ~= false
 end
 -- The bit on, and the button shown where the bar has it in use (gseGridShow).
 local SHOWGRID_EMPTY = [[
@@ -1394,7 +1394,7 @@ local function createGSEWatermark(frame)
     wm:SetTexture("Interface\\AddOns\\GSE_GUI\\Assets\\GSE_Logo_Dark_512.png")
     wm:SetAlpha(0.85)
     GSE.PlaceGSEWatermark(wm, frame)
-    if GSEOptions.showActionBarWatermark == false then wm:Hide() end
+    if GSE.GSEOptions.showActionBarWatermark == false then wm:Hide() end
     return wm
 end
 
@@ -1421,7 +1421,7 @@ local function removeGSEWatermark(Button)
 end
 
 local function setWatermarkVisible(Button, visible)
-    if GSEOptions.showActionBarWatermark == false then return end
+    if GSE.GSEOptions.showActionBarWatermark == false then return end
     local wm = watermarkedButtons[Button]
     if not wm then return end
     if visible then wm:Show() else wm:Hide() end
@@ -1560,7 +1560,7 @@ local function showOverrideTooltip(btn)
 end
 
 -- Keep override icons in full colour (#2123, approach from PR #2124). Off by
--- default: GSEOptions.actionBarKeepIconColour.
+-- default: GSE.GSEOptions.actionBarKeepIconColour.
 --
 -- Bar skins grey or desaturate an icon whose slot is "not usable", and an
 -- override's slot is empty, so it always reads as unusable to them (e.g.
@@ -1586,7 +1586,7 @@ local function guardOverrideIconColour(Button)
         if not button:GetAttribute("gse-button") then return end
         if GSE.ActionBarSlotHasForeignAction(button) then return end
         restoring = true
-        if not GSE.ApplyOverrideUsable(button) and GSEOptions.actionBarKeepIconColour == true then
+        if not GSE.ApplyOverrideUsable(button) and GSE.GSEOptions.actionBarKeepIconColour == true then
             icon:SetVertexColor(1, 1, 1)
             if icon.SetDesaturated then icon:SetDesaturated(false) end
         end
@@ -2456,14 +2456,14 @@ local function LoadOverrides(force)
     end
     -- This character's spec-level overrides into the shared profiles, once.
     GSE.MigrateToProfiles()
-    if GSE.isEmpty(GSE_C["ActionBarBinds"]) then
-        GSE_C["ActionBarBinds"] = {}
+    if GSE.isEmpty(GSE.GSE_C["ActionBarBinds"]) then
+        GSE.GSE_C["ActionBarBinds"] = {}
     end
-    if GSE.isEmpty(GSE_C["ActionBarBinds"]["LoadOuts"]) then
-        GSE_C["ActionBarBinds"]["LoadOuts"] = {}
+    if GSE.isEmpty(GSE.GSE_C["ActionBarBinds"]["LoadOuts"]) then
+        GSE.GSE_C["ActionBarBinds"]["LoadOuts"] = {}
     end
-    if GSE.isEmpty(GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()]) then
-        GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()] = {}
+    if GSE.isEmpty(GSE.GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()]) then
+        GSE.GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()] = {}
     end
     if not InCombatLockdown() then
         ClearOverrideBindings(GSE_EABBindOwner)
@@ -2490,13 +2490,13 @@ local function LoadOverrides(force)
             local selected = GSE.GetBindingLoadoutKey and GSE.GetBindingLoadoutKey()
 
             if
-                selected and GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()] and
-                    GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()][selected]
+                selected and GSE.GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()] and
+                    GSE.GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()][selected]
              then
                 --@debug@
                 GSE.PrintDebugMessage("changing from " .. tostring(GSE.GetSelectedLoadoutConfigID()), "EVENTS")
                 --@end-debug@
-                loadoutRows = GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()][selected]
+                loadoutRows = GSE.GSE_C["ActionBarBinds"]["LoadOuts"][GetSpec()][selected]
             end
         end
         -- Rows saved under another bar addon's buttons, onto this one's
@@ -2572,11 +2572,11 @@ end
 GSE.NormalizeBindKey = normalizeBindKey
 
 function LoadKeyBindings(payload)
-    if GSE.isEmpty(GSE_C) then
-        GSE_C = {}
+    if GSE.isEmpty(GSE.GSE_C) then
+        GSE.GSE_C = {}
     end
-    if GSE.isEmpty(GSE_C["KeyBindings"]) then
-        GSE_C["KeyBindings"] = {}
+    if GSE.isEmpty(GSE.GSE_C["KeyBindings"]) then
+        GSE.GSE_C["KeyBindings"] = {}
     end
     GSE.RepairBindKeys()
     -- This character's spec-level binds into the shared profiles, once.
@@ -2587,8 +2587,8 @@ function LoadKeyBindings(payload)
 
     -- GSE binds no keys itself: a sequence reaches a key through an action
     -- button (Button Bindings, or the GSE Action Bar's declared bindings). The
-    -- keys saved in GSE_C.KeyBindings are kept only to be moved onto the GSE
-    -- Action Bar (GSE_Actionbar/Migration.lua).
+    -- keys saved in GSE.GSE_C.KeyBindings are kept only to be moved onto the GSE
+    -- Action Bar (GSE/Actionbar/Migration.lua).
     if payload and not InCombatLockdown() then
         -- The spec and loadout read above may still name the ones being left,
         -- and can stay stale for seconds. See scheduleBindingRecheck.
@@ -2675,7 +2675,7 @@ end
 -- from the time the sequence was put on (Larry, 2026-11-21: "didnt clear the
 -- states to Default", "Move should clear state of old slot").
 local function forgetMenuStates()
-    if type(GSE_C) == "table" then GSE_C.ActionBarMenuStates = nil end
+    if type(GSE.GSE_C) == "table" then GSE.GSE_C.ActionBarMenuStates = nil end
 end
 
 --- Clear the override the button shows now -- the active talent loadout's or
@@ -3033,12 +3033,12 @@ end
 -- had any to move), so a character with some gets the GSE Action Bar
 -- turned on, once per account,
 -- with both bars hidden: its keybinds move onto the bar's buttons
--- (GSE_Actionbar/Migration.lua) and keep working, and nothing new shows until
+-- (GSE/Actionbar/Migration.lua) and keep working, and nothing new shows until
 -- the player chooses to show it. There is no reload: GSE loads the bar itself (loadActionBar). Turned off again
 -- afterwards, it stays off.
 local function enableActionBarForKeybinds()
     if GSE.IsForever then return end
-    if GSE.ActionBarActive() or type(GSE_C) ~= "table" or GSEOptions.ActionBarAutoEnabled then return end
+    if GSE.ActionBarActive() or type(GSE.GSE_C) ~= "table" or GSE.GSEOptions.ActionBarAutoEnabled then return end
     if not GSE.ActionBarInstalled() then return end
     local hasKeys = false
     for _, spec in ipairs(GSE.BindingSpecs()) do
@@ -3050,19 +3050,18 @@ local function enableActionBarForKeybinds()
         end
     end
     if not hasKeys then return end
-    GSEOptions.ActionBarAutoEnabled = true
+    GSE.GSEOptions.ActionBarAutoEnabled = true
     -- The bar's starting state: hidden, its keys working. Whenever GSE is the
     -- one turning it on -- never set, or turned off before -- so a bar the
     -- player had switched off does not reappear on screen. A bar they already
     -- have on keeps the visibility they gave it.
-    if GSEOptions.ActionBarEnabled ~= true then GSEOptions.ActionBarStartHidden = true end
+    if GSE.GSEOptions.ActionBarEnabled ~= true then GSE.GSEOptions.ActionBarStartHidden = true end
     -- What's New explains it (GSE.ShowUpdateNotes, below).
-    GSEOptions.ActionBarEnabled = true
+    GSE.GSEOptions.ActionBarEnabled = true
 end
 
--- Load the GSE Action Bar while it is turned on. It is LoadOnDemand, so it
--- loads now, and its setup runs before this returns (ADDON_LOADED), so its
--- buttons exist when the Button Bindings go on. Their keys are WoW's own
+-- Start the GSE Action Bar module while it is turned on. Its setup runs
+-- before this returns, so its buttons exist when the Button Bindings go on. Their keys are WoW's own
 -- (Bindings.xml); GSE binds nothing for them. Its buttons are secure, so in
 -- combat it waits for combat to end (PLAYER_REGEN_ENABLED).
 local actionBarWaiting = false
@@ -3072,14 +3071,10 @@ local function loadActionBar()
         return
     end
     actionBarWaiting = false
-    if GSE.ActionBarEnabled() and not C_AddOns.IsAddOnLoaded(Statics.ActionBarAddOn) then
-        local loaded, reason = C_AddOns.LoadAddOn(Statics.ActionBarAddOn)
-        if not loaded then
-            GSE.Print(string.format(L["The GSE Action Bar could not be loaded: %s"], tostring(reason)))
-            return
-        end
+    if GSE.ActionBarEnabled() and not GSE.ModuleStarted(Statics.ActionBarModule) then
+        GSE.StartModule(Statics.ActionBarModule)
     end
-    -- Loaded before (on now, or turned off this session): it shows or hides
+    -- Started before (on now, or turned off this session): it shows or hides
     -- itself to match.
     if GSE.ActionBarApply then GSE.ActionBarApply() end
 end
@@ -3127,7 +3122,7 @@ function GSE:PLAYER_ENTERING_WORLD()
     end
     hookActionButtonUpdate()
     GSE:RegisterEvent("UPDATE_MACROS")
-    if GSEOptions.shownew and not GSE.UnsavedOptions.UpdateNotesShown then
+    if GSE.GSEOptions.shownew and not GSE.UnsavedOptions.UpdateNotesShown then
         GSE.UnsavedOptions.UpdateNotesShown = true
         GSE:ShowUpdateNotes()
     end
@@ -3136,7 +3131,7 @@ function GSE:PLAYER_ENTERING_WORLD()
     -- RestoreSequenceEditorIfNeeded). The toolbar's return at login was what
     -- loaded it; with the toolbar gone nothing did, and the Editor stayed
     -- shut after a /reload (Larry, 2026-11-23).
-    local editorOpts = not GSE.isEmpty(GSEOptions.frameLocations) and GSEOptions.frameLocations.sequenceeditor
+    local editorOpts = not GSE.isEmpty(GSE.GSEOptions.frameLocations) and GSE.GSEOptions.frameLocations.sequenceeditor
     if editorOpts and editorOpts.open then
         C_Timer.After(0, function() GSE.CheckGUI() end)
     end
@@ -3148,14 +3143,14 @@ local function startup()
     GSE.InstallProfileSettings()
     GSE.PerformOneOffEvents()
 
-    if GSE.isEmpty(GSESpellCache) then
-        GSESpellCache = {
+    if GSE.isEmpty(GSE.GSESpellCache) then
+        GSE.GSESpellCache = {
             ["enUS"] = {}
         }
     end
 
-    if GSE.isEmpty(GSESpellCache[GetLocale()]) then
-        GSESpellCache[GetLocale()] = {}
+    if GSE.isEmpty(GSE.GSESpellCache[GetLocale()]) then
+        GSE.GSESpellCache[GetLocale()] = {}
     end
     if GSE.SanitizeSpellCache then
         GSE.SanitizeSpellCache()
@@ -3208,14 +3203,14 @@ local function startup()
     -- a banner when GSE.IncomingQueue has pending entries.
 
     -- Register the Sample Macros
-    if not GSEOptions.HideLoginMessage then
+    if not GSE.GSEOptions.HideLoginMessage then
         GSE.Print(
             L["Advanced Macro Compiler loaded.|r  Type "] ..
-                GSEOptions.CommandColour .. L["/gse help|r to get started."]
+                GSE.GSEOptions.CommandColour .. L["/gse help|r to get started."]
         )
     end
 
-    GSE.WagoAnalytics:Switch("minimapIcon", GSEOptions.showMiniMap.hide)
+    GSE.WagoAnalytics:Switch("minimapIcon", GSE.GSEOptions.showMiniMap.hide)
 end
 
 startup()
@@ -3304,18 +3299,18 @@ castSequenceWatcher:SetScript("OnEvent", function() queueCurrentSpellIconRefresh
 
 function GSE.GetDeveloperDebugWarningReasons()
     local reasons = {}
-    if GSEOptions then
-        if GSEOptions.debug then
+    if GSE.GSEOptions then
+        if GSE.GSEOptions.debug then
             reasons[#reasons + 1] = "Enable Mod Debug Mode"
         end
-        if GSEOptions.sendDebugOutputToChatWindow then
+        if GSE.GSEOptions.sendDebugOutputToChatWindow then
             reasons[#reasons + 1] = "Display debug messages in Chat Window"
         end
-        if GSEOptions.sendDebugOutputToDebugOutput then
+        if GSE.GSEOptions.sendDebugOutputToDebugOutput then
             reasons[#reasons + 1] = "Store Debug Messages"
         end
-        if type(GSEOptions.DebugModules) == "table" then
-            for moduleName, enabled in pairs(GSEOptions.DebugModules) do
+        if type(GSE.GSEOptions.DebugModules) == "table" then
+            for moduleName, enabled in pairs(GSE.GSEOptions.DebugModules) do
                 if enabled == true then
                     reasons[#reasons + 1] = "Module: " .. tostring(moduleName)
                 end
@@ -3366,48 +3361,48 @@ end
 
 function GSE:PLAYER_LOGOUT()
     -- "Forget Last Opened Sequence on Logout": the editor writes its
-    -- where-was-I state to GSEOptions as you click around, so honouring the
+    -- where-was-I state to GSE.GSEOptions as you click around, so honouring the
     -- option means clearing that state on the way out rather than declining to
     -- save it. Deliberately outside the UnsavedOptions["GUI"] block below --
     -- that gate is about writing frame positions, and this has to run whether
     -- or not it does.
-    if GSEOptions and GSEOptions.forgetLastSequenceOnLogout
+    if GSE.GSEOptions and GSE.GSEOptions.forgetLastSequenceOnLogout
         and GSE.GUI and GSE.GUI.ForgetLastSequenceEditorNode then
         GSE.GUI.ForgetLastSequenceEditorNode()
     end
     if not GSE.UnsavedOptions["GUI"] then
         if GSE["GUIVariableFrame"] then
-            if GSE.isEmpty(GSEOptions.frameLocations.variablesframe) then
-                GSEOptions.frameLocations.variablesframe = {}
+            if GSE.isEmpty(GSE.GSEOptions.frameLocations.variablesframe) then
+                GSE.GSEOptions.frameLocations.variablesframe = {}
             end
 
-            GSEOptions.frameLocations.variablesframe.top = GSE.GUIVariableFrame.frame:GetTop()
-            GSEOptions.frameLocations.variablesframe.left = GSE.GUIVariableFrame.frame:GetLeft()
+            GSE.GSEOptions.frameLocations.variablesframe.top = GSE.GUIVariableFrame.frame:GetTop()
+            GSE.GSEOptions.frameLocations.variablesframe.left = GSE.GUIVariableFrame.frame:GetLeft()
         end
         if GSE["GUIMacroFrame"] then
-            if GSE.isEmpty(GSEOptions.frameLocations.macroframe) then
-                GSEOptions.frameLocations.macroframe = {}
+            if GSE.isEmpty(GSE.GSEOptions.frameLocations.macroframe) then
+                GSE.GSEOptions.frameLocations.macroframe = {}
             end
-            GSEOptions.frameLocations.macroframe.top = GSE.GUIMacroFrame.frame:GetTop()
-            GSEOptions.frameLocations.macroframe.left = GSE.GUIMacroFrame.frame:GetLeft()
+            GSE.GSEOptions.frameLocations.macroframe.top = GSE.GUIMacroFrame.frame:GetTop()
+            GSE.GSEOptions.frameLocations.macroframe.left = GSE.GUIMacroFrame.frame:GetLeft()
         end
         if GSE["GUIDebugFrame"] then
-            if GSE.isEmpty(GSEOptions.frameLocations.debug) then
-                GSEOptions.frameLocations.debug = {}
+            if GSE.isEmpty(GSE.GSEOptions.frameLocations.debug) then
+                GSE.GSEOptions.frameLocations.debug = {}
             end
-            GSEOptions.frameLocations.debug.top = GSE.GUIDebugFrame.frame:GetTop()
-            GSEOptions.frameLocations.debug.left = GSE.GUIDebugFrame.frame:GetLeft()
+            GSE.GSEOptions.frameLocations.debug.top = GSE.GUIDebugFrame.frame:GetTop()
+            GSE.GSEOptions.frameLocations.debug.left = GSE.GUIDebugFrame.frame:GetLeft()
         end
         if GSE["GUIkeybindingframe"] then
-            if GSE.isEmpty(GSEOptions.frameLocations.keybindingframe) then
-                GSEOptions.frameLocations.keybindingframe = {}
+            if GSE.isEmpty(GSE.GSEOptions.frameLocations.keybindingframe) then
+                GSE.GSEOptions.frameLocations.keybindingframe = {}
             end
-            GSEOptions.frameLocations.keybindingframe.top = GSE.GUIkeybindingframe.frame:GetTop()
-            GSEOptions.frameLocations.keybindingframe.left = GSE.GUIkeybindingframe.frame:GetLeft()
+            GSE.GSEOptions.frameLocations.keybindingframe.top = GSE.GUIkeybindingframe.frame:GetTop()
+            GSE.GSEOptions.frameLocations.keybindingframe.left = GSE.GUIkeybindingframe.frame:GetLeft()
         end
     end
     -- Last, so nothing above can still be writing content: fold this session's
-    -- working views back into GSEStore before WoW writes SavedVariables. This
+    -- working views back into GSE.GSEStore before WoW writes SavedVariables. This
     -- event fires on /reload as well as on exit, and nothing else in GSE writes
     -- content during logout.
     if GSE.ReconcileStore then GSE.ReconcileStore() end
@@ -3599,7 +3594,7 @@ end
 function GSE.StartOOCTimer()
     if GSE.OOCQueuePaused then return end
     if GSE.OOCTimer then return end
-    local delay = GSEOptions.OOCQueueDelay and GSEOptions.OOCQueueDelay or 7
+    local delay = GSE.GSEOptions.OOCQueueDelay and GSE.GSEOptions.OOCQueueDelay or 7
     GSE.OOCTimer = C_Timer.NewTicker(delay, function() GSE.ProcessOOCQueue() end)
 end
 
@@ -3783,29 +3778,22 @@ function GSE.CheckGUI()
     return loaded
 end
 
---- Loads GSE's help (GSE_Help, LoadOnDemand) the first time it is asked for.
--- What it shows is on GSE once it is loaded (GSE.ShowKeybindGuideIn).
--- @return true when it is loaded; otherwise why not is said in chat.
+--- Starts GSE's help (the Help module) the first time it is asked for.
+-- What it shows is on GSE once it has started (GSE.ShowKeybindGuideIn).
+-- @return true when it has started; otherwise why not is said in chat.
 function GSE.CheckHelp()
-    local loaded, reason = C_AddOns.LoadAddOn("GSE_Help")
-    if not loaded then
-        GSE.Print(string.format(L["GSE's help could not be loaded: %s"], tostring(reason)))
+    local started = GSE.StartModule("Help")
+    if not started then
+        GSE.Print(string.format(L["GSE's help could not be loaded: %s"], "MISSING"))
     end
-    return loaded
+    return started
 end
 
---- Whether GSE's help (GSE_Help) is installed and enabled for this character,
---- so that asking for it would load it. Asks only: nothing is loaded and
---- nothing is said in chat (GSE.CheckHelp does both).
+--- Whether GSE's help (the Help module) is part of this install, so that
+--- asking for it would start it. Asks only: nothing is started and nothing is
+--- said in chat (GSE.CheckHelp does both).
 function GSE.HelpEnabled()
-    local name = "GSE_Help"
-    if C_AddOns.DoesAddOnExist then
-        if not C_AddOns.DoesAddOnExist(name) then return false end
-    else
-        local _, _, _, _, reason = C_AddOns.GetAddOnInfo(name)
-        if reason == "MISSING" then return false end
-    end
-    return C_AddOns.GetAddOnEnableState(name, UnitName("player")) ~= 0
+    return GSE.HasModule("Help")
 end
 
 -- Force-load the LoadOnDemand GUI (which hosts the native dialogs) and then

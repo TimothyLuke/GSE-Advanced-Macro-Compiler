@@ -34,10 +34,10 @@ describe("Storage lifecycle", function()
   end)
 
   before_each(function()
-    _G.GSEStore = nil; GSE.LoadStore()
-    _G.GSEDeltas = {}
-    _G.GSERepackQueue = {}
-    _G.GSE_C = {}
+    GSE.GSEStore = nil; GSE.LoadStore()
+    GSE.GSEDeltas = {}
+    GSE.GSERepackQueue = {}
+    GSE.GSE_C = {}
     GSE.Library = {[1] = {}}
     GSE.CorruptSequences = {}
   end)
@@ -64,14 +64,14 @@ describe("Storage lifecycle", function()
     it("forgets the record's delta fork", function()
       -- The id has to be read BEFORE the record goes: once the library entry is
       -- nil there is nothing left to key the fork by, and it would sit in
-      -- GSEDeltas forever waiting to be adopted by the next thing installed
+      -- GSE.GSEDeltas forever waiting to be adopted by the next thing installed
       -- under that PlatformID.
       stored("id-gone", "GONE", nil, seq("GONE", "pid-gone"))
-      GSEDeltas["pid-gone"] = forkFor("pid-gone")
+      GSE.GSEDeltas["pid-gone"] = forkFor("pid-gone")
 
       GSE.DeleteSequence(1, "id-gone")
 
-      assert.is_nil(GSEDeltas["pid-gone"], "the fork went with the record")
+      assert.is_nil(GSE.GSEDeltas["pid-gone"], "the fork went with the record")
       assert.is_nil(GSE.Library[1]["id-gone"])
       assert.is_nil(GSE.SequenceEnvelope("id-gone"))
     end)
@@ -79,13 +79,13 @@ describe("Storage lifecycle", function()
     it("leaves another sequence's fork alone", function()
       stored("id-gone", "GONE", nil, seq("GONE", "pid-gone"))
       stored("id-stays", "STAYS", nil, seq("STAYS", "pid-stays"))
-      GSEDeltas["pid-gone"] = forkFor("pid-gone")
-      GSEDeltas["pid-stays"] = forkFor("pid-stays")
+      GSE.GSEDeltas["pid-gone"] = forkFor("pid-gone")
+      GSE.GSEDeltas["pid-stays"] = forkFor("pid-stays")
 
       GSE.DeleteSequence(1, "id-gone")
 
-      assert.is_nil(GSEDeltas["pid-gone"])
-      assert.is_not_nil(GSEDeltas["pid-stays"], "a neighbour's edits are not collateral")
+      assert.is_nil(GSE.GSEDeltas["pid-gone"])
+      assert.is_not_nil(GSE.GSEDeltas["pid-stays"], "a neighbour's edits are not collateral")
     end)
 
     it("survives a record that never had a fork", function()
@@ -96,7 +96,7 @@ describe("Storage lifecycle", function()
 
     it("drops actionbar overrides that pointed at it", function()
       stored("id-gone", "GONE", nil, seq("GONE", "pid-gone"))
-      GSE_C["ActionBarBinds"] = {
+      GSE.GSE_C["ActionBarBinds"] = {
         Specialisations = {
           ["1"] = {
             -- Saved binds hold the sequence's id.
@@ -106,7 +106,7 @@ describe("Storage lifecycle", function()
         },
       }
       GSE.DeleteSequence(1, "id-gone")
-      local binds = GSE_C["ActionBarBinds"]["Specialisations"]["1"]
+      local binds = GSE.GSE_C["ActionBarBinds"]["Specialisations"]["1"]
       assert.is_nil(binds.ActionButton1, "a bind to a sequence that no longer exists is dead")
       assert.is_not_nil(binds.ActionButton2, "and the others are untouched")
     end)
@@ -115,11 +115,11 @@ describe("Storage lifecycle", function()
   describe("GSE.DeleteCorruptSequence", function()
     it("forgets the fork when the body did load", function()
       stored("id-bad", "BAD", nil, seq("BAD", "pid-bad"))
-      GSEDeltas["pid-bad"] = forkFor("pid-bad")
+      GSE.GSEDeltas["pid-bad"] = forkFor("pid-bad")
 
       GSE.DeleteCorruptSequence(1, "id-bad")
 
-      assert.is_nil(GSEDeltas["pid-bad"])
+      assert.is_nil(GSE.GSEDeltas["pid-bad"])
       assert.is_nil(GSE.SequenceEnvelope("id-bad"))
       assert.is_nil(GSE.Library[1]["id-bad"])
     end)
@@ -130,12 +130,12 @@ describe("Storage lifecycle", function()
     -- clear, so the fork goes with the record.
     it("forgets the fork even when the body never loaded", function()
       stored("id-bad", "BAD", nil, nil, "pid-bad")
-      GSEDeltas["pid-bad"] = forkFor("pid-bad")
+      GSE.GSEDeltas["pid-bad"] = forkFor("pid-bad")
 
       GSE.DeleteCorruptSequence(1, "id-bad")
 
       assert.is_nil(GSE.SequenceEnvelope("id-bad"), "the record goes")
-      assert.is_nil(GSEDeltas["pid-bad"], "and its fork with it")
+      assert.is_nil(GSE.GSEDeltas["pid-bad"], "and its fork with it")
     end)
   end)
 
@@ -174,7 +174,7 @@ describe("Storage lifecycle", function()
       savedStatics = GSE.Static.SpecIDList
       GSE.Static.SpecIDList = GSE.Static.SpecIDList or {}
       GSE.L["Moved %s to class %s."] = "Moved %s to class %s."
-      require("../GSE_Utils/Utils")
+      require("../GSE/Utils/Utils")
     end)
     after_each(function()
       GSE.GetClassIDforSpec, GSE.ReloadSequences = savedClassFor, savedReload
@@ -265,7 +265,7 @@ describe("Storage lifecycle", function()
       GSE.QueueRepack("sequence", 1, "SEALED_ONE", s, "edit-needs-repack")
 
       local entry
-      for _, v in pairs(GSERepackQueue) do entry = v end
+      for _, v in pairs(GSE.GSERepackQueue) do entry = v end
       assert.is_not_nil(entry)
       assert.are.equal("pid-1", entry.platformId)
       assert.are.equal("sequence", entry.t)
@@ -281,7 +281,7 @@ describe("Storage lifecycle", function()
       local s = seq("SAME", "pid-same")
       for _ = 1, 10 do GSE.QueueRepack("sequence", 1, "SAME", s, "plaintext-at-rest") end
       local n = 0
-      for _ in pairs(GSERepackQueue) do n = n + 1 end
+      for _ in pairs(GSE.GSERepackQueue) do n = n + 1 end
       assert.are.equal(1, n)
     end)
 
@@ -294,7 +294,7 @@ describe("Storage lifecycle", function()
       GSE.QueueRepack("sequence", 1, "CLEARME", seq("CLEARME", "pid-c"), "r")
       GSE.ClearRepackRequest("sequence", 1, "CLEARME")
       local n = 0
-      for _ in pairs(GSERepackQueue) do n = n + 1 end
+      for _ in pairs(GSE.GSERepackQueue) do n = n + 1 end
       assert.are.equal(0, n)
     end)
   end)
@@ -338,7 +338,7 @@ describe("GSE.DuplicateSequence", function()
   end)
 
   before_each(function()
-    _G.GSEStore = nil; GSE.LoadStore()
+    GSE.GSEStore = nil; GSE.LoadStore()
     GSE.Library = {[1] = {}}
   end)
 

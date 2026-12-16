@@ -1,8 +1,7 @@
-local GNOME, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
+-- The debug output label this code had as the GSE_Options addon.
+local GNOME = "GSE_Options"
 
-local function setup()
-local GSE = ns.GSE
 local L = GSE.L
 local Statics = GSE.Static
 
@@ -94,7 +93,7 @@ function GSE.OpenRegisteredOptionsPanel(editor)
     -- (GSE_GUI/Menu.lua), the debug window's Options button
     -- (GSE_GUI/DebugWindow.lua), the tree pane's editOptions button
     -- (GSE_GUI/Editor_Tree.lua), the slash-command Options handler
-    -- (GSE_Utils/Utils.lua), and the event-driven open in
+    -- (GSE/Utils/Utils.lua), and the event-driven open in
     -- GSE/API/Events.lua. The toolbar icon ALSO greys itself out during
     -- combat so the user sees it's disabled — but this guard is the
     -- belt-and-suspenders backstop for everything else.
@@ -503,7 +502,7 @@ local function SetModernCustomColor(r, g, b)
     if GSE.SetModernCustomColor then
         GSE.SetModernCustomColor(r, g, b)
     else
-        GSEOptions.ModernCustomColor = {r = r, g = g, b = b}
+        GSE.GSEOptions.ModernCustomColor = {r = r, g = g, b = b}
     end
 end
 
@@ -641,8 +640,8 @@ local function ApplyModernColorPopup(popup)
     end
 
     SetModernCustomColor(r, g, b)
-    GSEOptions.UseModernCustomColor = true
-    GSEOptions.UseModernClassColors = false
+    GSE.GSEOptions.UseModernCustomColor = true
+    GSE.GSEOptions.UseModernClassColors = false
     RefreshModernColorOwnerRow(popup)
     RefreshExclusiveOptionRows("modernColor")
     popup:Hide()
@@ -798,7 +797,7 @@ end
 
 local function RefreshModernColorRow(row)
     if not row then return end
-    local customEnabled = GSEOptions.UseModernCustomColor == true
+    local customEnabled = GSE.GSEOptions.UseModernCustomColor == true
 
     local rowCheckbox = row.Checkbox or row.CheckBox or row.CheckButton or row.Check
     if rowCheckbox and rowCheckbox.SetChecked then
@@ -950,8 +949,8 @@ local function OpenModernCustomColorPicker(owner)
             pendingR, pendingG, pendingB = ColorPickerFrame:GetColorRGB()
         end
         SetModernCustomColor(pendingR, pendingG, pendingB)
-        GSEOptions.UseModernCustomColor = true
-        GSEOptions.UseModernClassColors = false
+        GSE.GSEOptions.UseModernCustomColor = true
+        GSE.GSEOptions.UseModernClassColors = false
         if row and row.GSEModernRefreshColorRow then
             row:GSEModernRefreshColorRow()
         end
@@ -1162,15 +1161,15 @@ end
 
 local function ApplyDebuggerOptionsToCurrentWindow()
     if not GSE.GUIDebugFrame then return end
-    GSEOptions.debugHeight = ClampNumber(GSEOptions.debugHeight, MIN_DEBUGGER_HEIGHT, MAX_DEBUGGER_HEIGHT, MIN_DEBUGGER_HEIGHT)
-    GSEOptions.debugWidth = ClampNumber(GSEOptions.debugWidth, MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), MIN_DEBUGGER_WIDTH)
+    GSE.GSEOptions.debugHeight = ClampNumber(GSE.GSEOptions.debugHeight, MIN_DEBUGGER_HEIGHT, MAX_DEBUGGER_HEIGHT, MIN_DEBUGGER_HEIGHT)
+    GSE.GSEOptions.debugWidth = ClampNumber(GSE.GSEOptions.debugWidth, MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), MIN_DEBUGGER_WIDTH)
 
-    if GSE.GUIDebugFrame.SetWidth then GSE.GUIDebugFrame:SetWidth(GSEOptions.debugWidth) end
-    if GSE.GUIDebugFrame.SetHeight then GSE.GUIDebugFrame:SetHeight(GSEOptions.debugHeight) end
+    if GSE.GUIDebugFrame.SetWidth then GSE.GUIDebugFrame:SetWidth(GSE.GSEOptions.debugWidth) end
+    if GSE.GUIDebugFrame.SetHeight then GSE.GUIDebugFrame:SetHeight(GSE.GSEOptions.debugHeight) end
     if GSE.GUIDebugFrame.RefreshLayout then
         GSE.GUIDebugFrame:RefreshLayout()
     elseif GSE.GUIDebugFrame.DebugOutputTextbox then
-        GSE.GUIDebugFrame.DebugOutputTextbox:SetNumLines(math.floor(GSEOptions.debugHeight / 18))
+        GSE.GUIDebugFrame.DebugOutputTextbox:SetNumLines(math.floor(GSE.GSEOptions.debugHeight / 18))
     end
     if GSE.GUIDebugFrame.DoLayout then GSE.GUIDebugFrame:DoLayout() end
 end
@@ -1178,7 +1177,7 @@ end
 -- -------------------------------------------------------------------------
 -- 4.1 - Frame location + sequence editor option helpers
 --
--- GSEOptions.frameLocations stores per-frame anchor/position data for
+-- GSE.GSEOptions.frameLocations stores per-frame anchor/position data for
 -- the Toolbar, Editor and Debug Window. The
 -- EnsureFrameLocations / EnsureSequenceEditorOptions backfill missing
 -- subtables so accessors elsewhere never have to nil-check. The
@@ -1189,9 +1188,9 @@ end
 -- -------------------------------------------------------------------------
 
 local function EnsureFrameLocations()
-    if not GSEOptions then GSEOptions = {} end
-    if GSE.isEmpty(GSEOptions.frameLocations) then GSEOptions.frameLocations = {} end
-    return GSEOptions.frameLocations
+    if not GSE.GSEOptions then GSE.GSEOptions = {} end
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations) then GSE.GSEOptions.frameLocations = {} end
+    return GSE.GSEOptions.frameLocations
 end
 
 local function EnsureSequenceEditorOptions()
@@ -1260,7 +1259,7 @@ local AddEditorSequenceListOptions
 -- -------------------------------------------------------------------------
 
 local function AddAppearanceOptions(optionsCategory)
-    if GSE.isEmpty(GSE_C) then GSE_C = {} end
+    if GSE.isEmpty(GSE.GSE_C) then GSE.GSE_C = {} end
 
     do
         local layout = SettingsPanel:GetLayout(optionsCategory)
@@ -1269,16 +1268,16 @@ local function AddAppearanceOptions(optionsCategory)
     -- Skin selection dropdown.
     --
     -- Replaces the old Native/Modern mutually-exclusive checkbox pair. Backed by
-    -- the tri-state GSEOptions.SkinMode ("NATIVE" / "MODERN" / "ADDON"); unset =
+    -- the tri-state GSE.GSEOptions.SkinMode ("NATIVE" / "MODERN" / "ADDON"); unset =
     -- AUTO = installed UI addon skin if present, else Native. The third entry is
     -- only offered when ElvUI or EllesmereUI is installed and is labelled with
     -- that addon's own name (there is no literal "Auto" entry shown to the user).
-    -- Resolution + provider gating live in GSE_Utils/Appearance.lua and
+    -- Resolution + provider gating live in GSE/Utils/Appearance.lua and
     -- GSE_GUI/Skin.lua. A full skin change applies on /reload, as before; only
     -- the menu logo hot-swaps here.
     do
         local function GetValue()
-            local m = GSEOptions and GSEOptions.SkinMode
+            local m = GSE.GSEOptions and GSE.GSEOptions.SkinMode
             if m == "NATIVE" or m == "MODERN" then return m end
             if m == "ADDON" and GSE.GetInstalledSkinProviderName and GSE.GetInstalledSkinProviderName() then
                 return "ADDON"
@@ -1296,10 +1295,10 @@ local function AddAppearanceOptions(optionsCategory)
             -- on reload so there's never a half-swapped UI. If the user declines
             -- the reload prompt, nothing visual changed and the session stays on
             -- the current skin (the saved choice simply applies next reload).
-            GSEOptions.SkinMode = val
+            GSE.GSEOptions.SkinMode = val
             -- Keep the legacy boolean in sync for downgrade safety (older GSE
-            -- builds still read GSEOptions.UseModernSkin).
-            GSEOptions.UseModernSkin = (val == "MODERN")
+            -- builds still read GSE.GSEOptions.UseModernSkin).
+            GSE.GSEOptions.UseModernSkin = (val == "MODERN")
             -- Prompt the reload that applies it all at once. SetValue only fires
             -- on an actual change. Uses the migrated GSE popup, not the retired
             -- Blizzard StaticPopupDialogs path. The popup renders in the current
@@ -1329,12 +1328,12 @@ local function AddAppearanceOptions(optionsCategory)
     -- Modern Skin Class Colors
     do
         local function GetValue()
-            return GSEOptions.UseModernClassColors == true and GSEOptions.UseModernCustomColor ~= true
+            return GSE.GSEOptions.UseModernClassColors == true and GSE.GSEOptions.UseModernCustomColor ~= true
         end
         local function SetValue(val)
-            GSEOptions.UseModernClassColors = val == true
-            if GSEOptions.UseModernClassColors then
-                GSEOptions.UseModernCustomColor = false
+            GSE.GSEOptions.UseModernClassColors = val == true
+            if GSE.GSEOptions.UseModernClassColors then
+                GSE.GSEOptions.UseModernCustomColor = false
             end
             RefreshExclusiveOptionRows("modernColor")
         end
@@ -1350,12 +1349,12 @@ local function AddAppearanceOptions(optionsCategory)
     -- Modern Skin Custom Color
     do
         local function GetValue()
-            return GSEOptions.UseModernCustomColor == true
+            return GSE.GSEOptions.UseModernCustomColor == true
         end
         local function SetValue(val)
-            GSEOptions.UseModernCustomColor = val == true
-            if GSEOptions.UseModernCustomColor then
-                GSEOptions.UseModernClassColors = false
+            GSE.GSEOptions.UseModernCustomColor = val == true
+            if GSE.GSEOptions.UseModernCustomColor then
+                GSE.GSEOptions.UseModernClassColors = false
             end
             RefreshExclusiveOptionRows("modernColor")
         end
@@ -1383,7 +1382,7 @@ local function AddAppearanceOptions(optionsCategory)
             if GSE.SetUIScale then
                 GSE.SetUIScale(value)
             else
-                GSE_C.UIScale = value
+                GSE.GSE_C.UIScale = value
             end
         end
 
@@ -1420,11 +1419,11 @@ local function AddDebuggerWindowSizeOptions(optionsCategory)
     end
     do
         local function GetValue()
-            GSEOptions.debugHeight = ClampNumber(GSEOptions.debugHeight, MIN_DEBUGGER_HEIGHT, MAX_DEBUGGER_HEIGHT, MIN_DEBUGGER_HEIGHT)
-            return GSEOptions.debugHeight
+            GSE.GSEOptions.debugHeight = ClampNumber(GSE.GSEOptions.debugHeight, MIN_DEBUGGER_HEIGHT, MAX_DEBUGGER_HEIGHT, MIN_DEBUGGER_HEIGHT)
+            return GSE.GSEOptions.debugHeight
         end
         local function SetValue(val)
-            GSEOptions.debugHeight = ClampNumber(val, MIN_DEBUGGER_HEIGHT, MAX_DEBUGGER_HEIGHT, MIN_DEBUGGER_HEIGHT)
+            GSE.GSEOptions.debugHeight = ClampNumber(val, MIN_DEBUGGER_HEIGHT, MAX_DEBUGGER_HEIGHT, MIN_DEBUGGER_HEIGHT)
             ApplyDebuggerOptionsToCurrentWindow()
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "debugWindowHeight", Settings.VarType.Number, L["Default Debugger Height"], MIN_DEBUGGER_HEIGHT, GetValue, SetValue)
@@ -1434,11 +1433,11 @@ local function AddDebuggerWindowSizeOptions(optionsCategory)
     end
     do
         local function GetValue()
-            GSEOptions.debugWidth = ClampNumber(GSEOptions.debugWidth, MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), MIN_DEBUGGER_WIDTH)
-            return GSEOptions.debugWidth
+            GSE.GSEOptions.debugWidth = ClampNumber(GSE.GSEOptions.debugWidth, MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), MIN_DEBUGGER_WIDTH)
+            return GSE.GSEOptions.debugWidth
         end
         local function SetValue(val)
-            GSEOptions.debugWidth = ClampNumber(val, MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), MIN_DEBUGGER_WIDTH)
+            GSE.GSEOptions.debugWidth = ClampNumber(val, MIN_DEBUGGER_WIDTH, GetMaxDebuggerWidth(), MIN_DEBUGGER_WIDTH)
             ApplyDebuggerOptionsToCurrentWindow()
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "debugWindowWidth", Settings.VarType.Number, L["Default Debugger Width"], MIN_DEBUGGER_WIDTH, GetValue, SetValue)
@@ -1451,12 +1450,12 @@ end
 local function AddActionBarWatermarkOption(optionsCategory)
     do
         local function GetValue()
-            return GSEOptions.showActionBarWatermark ~= false
+            return GSE.GSEOptions.showActionBarWatermark ~= false
         end
         local function SetValue(val)
-            GSEOptions.showActionBarWatermark = val == true
+            GSE.GSEOptions.showActionBarWatermark = val == true
             if GSE.SetActionBarWatermarkEnabled then
-                GSE.SetActionBarWatermarkEnabled(GSEOptions.showActionBarWatermark ~= false)
+                GSE.SetActionBarWatermarkEnabled(GSE.GSEOptions.showActionBarWatermark ~= false)
             end
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "actionBarWatermark", Settings.VarType.Boolean, L["Show Watermark"], true, GetValue, SetValue)
@@ -1467,10 +1466,10 @@ end
 local function AddActionBarLabelOption(optionsCategory)
     do
         local function GetValue()
-            return GSEOptions.showActionBarLabel ~= false
+            return GSE.GSEOptions.showActionBarLabel ~= false
         end
         local function SetValue(val)
-            GSEOptions.showActionBarLabel = val == true
+            GSE.GSEOptions.showActionBarLabel = val == true
             if GSE.SetActionBarLabelEnabled then
                 GSE.SetActionBarLabelEnabled()
             end
@@ -1485,12 +1484,12 @@ end
 local function AddActionBarIconColourOption(optionsCategory)
     do
         local function GetValue()
-            return GSEOptions.actionBarKeepIconColour == true
+            return GSE.GSEOptions.actionBarKeepIconColour == true
         end
         local function SetValue(val)
-            GSEOptions.actionBarKeepIconColour = val == true
+            GSE.GSEOptions.actionBarKeepIconColour = val == true
             if GSE.SetActionBarKeepIconColour then
-                GSE.SetActionBarKeepIconColour(GSEOptions.actionBarKeepIconColour)
+                GSE.SetActionBarKeepIconColour(GSE.GSEOptions.actionBarKeepIconColour)
             end
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "actionBarKeepIconColour", Settings.VarType.Boolean, L["Force Icon Coloring"], false, GetValue, SetValue)
@@ -1523,10 +1522,10 @@ end
 local function AddActionBarKeyChangesOption(optionsCategory, parent)
     do
         local function GetValue()
-            return GSEOptions.actionBarReportKeyChanges ~= false
+            return GSE.GSEOptions.actionBarReportKeyChanges ~= false
         end
         local function SetValue(val)
-            GSEOptions.actionBarReportKeyChanges = val == true
+            GSE.GSEOptions.actionBarReportKeyChanges = val == true
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "actionBarReportKeyChanges", Settings.VarType.Boolean, L["Report Key Changes"], true, GetValue, SetValue)
         local init = Settings.CreateCheckbox(optionsCategory, setting, L["Say in chat when the key on an action bar button with a sequence on it is cleared or bound to something else, so the sequence no longer runs from that key."])
@@ -1541,12 +1540,12 @@ local function AddOutOfCombatQueueOptions(optionsCategory)
     end
     do
         local function GetValue()
-            GSEOptions.OOCQueueDelay = ClampNumber(GSEOptions.OOCQueueDelay, 1, 60, 7)
-            return GSEOptions.OOCQueueDelay
+            GSE.GSEOptions.OOCQueueDelay = ClampNumber(GSE.GSEOptions.OOCQueueDelay, 1, 60, 7)
+            return GSE.GSEOptions.OOCQueueDelay
         end
 
         local function SetValue(value)
-            GSEOptions.OOCQueueDelay = ClampNumber(value, 1, 60, 7)
+            GSE.GSEOptions.OOCQueueDelay = ClampNumber(value, 1, 60, 7)
         end
 
         local setting = Settings.RegisterProxySetting(optionsCategory, "defaultOOCTimerDelay", Settings.VarType.Number, L["OOC Queue Delay"], 7, GetValue, SetValue)
@@ -1563,15 +1562,15 @@ local function AddCompanionAppOptions(optionsCategory)
     end
     -- Auto Accept Companion Updates
     do
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "companionAutoAccept", "CompanionAutoAccept", GSEOptions, Settings.VarType.Boolean, L["Auto Accept Companion Updates"], false)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "companionAutoAccept", "CompanionAutoAccept", GSE.GSEOptions, Settings.VarType.Boolean, L["Auto Accept Companion Updates"], false)
         Settings.CreateCheckbox(optionsCategory, setting, L["Automatically import sequences pushed from the GSE Companion app without showing the import dialog. Deletes will still require confirmation."])
     end
-    -- Sync WoW Macros to GSEMacros
+    -- Sync WoW Macros to GSE.GSEMacros
     do
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "syncWoWMacros", "SyncWoWMacros", GSEOptions, Settings.VarType.Boolean, L["Sync WoW Macros to GSE.Tools"], false)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "syncWoWMacros", "SyncWoWMacros", GSE.GSEOptions, Settings.VarType.Boolean, L["Sync WoW Macros to GSE.Tools"], false)
         Settings.CreateCheckbox(optionsCategory, setting, L["When enabled, all of your WoW macros are imported into GSE.Tools and kept in sync via the GSE Companion App. Changes made via the /macro dialog are reflected in GSE's Managed Macro Section, and incoming changes from GSE.Tools are written back to your WoW macros."])
         setting:SetValueChangedCallback(function()
-            if GSEOptions.SyncWoWMacros and GSE.SyncAllWoWMacros then
+            if GSE.GSEOptions.SyncWoWMacros and GSE.SyncAllWoWMacros then
                 C_Timer.After(0, GSE.SyncAllWoWMacros)
             end
         end)
@@ -1585,22 +1584,22 @@ local function AddImportExportOptions(optionsCategory)
     end
     -- Human readable exports
     do
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "UseVerboseExportFormat", "DefaultHumanReadableExportFormat", GSEOptions, Settings.VarType.Boolean, L["Create Human Readable Exports"], true)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "UseVerboseExportFormat", "DefaultHumanReadableExportFormat", GSE.GSEOptions, Settings.VarType.Boolean, L["Create Human Readable Exports"], true)
         Settings.CreateCheckbox(optionsCategory, setting, L["When exporting from GSE create a descriptive export for Discord/Discource forums."])
     end
     -- Default Import Action: pre-selected value in the import compare
     -- dialog (MacroCompare.lua) when an incoming sequence collides with
     -- a local one. Used to live in the old options panel; lost in the
-    -- migration. Backing field GSEOptions.DefaultImportAction is read
+    -- migration. Backing field GSE.GSEOptions.DefaultImportAction is read
     -- by MacroCompare.lua and Utils.lua already.
     do
         local function GetValue()
-            local v = GSEOptions and GSEOptions.DefaultImportAction
+            local v = GSE.GSEOptions and GSE.GSEOptions.DefaultImportAction
             if v == "MERGE" or v == "REPLACE" or v == "IGNORE" or v == "RENAME" then return v end
             return "MERGE"
         end
         local function SetValue(val)
-            GSEOptions.DefaultImportAction = val
+            GSE.GSEOptions.DefaultImportAction = val
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "defaultImportAction", Settings.VarType.String, L["Default Import Action"], "MERGE", GetValue, SetValue)
         local function GetOptions()
@@ -1622,40 +1621,40 @@ end
 function AddEditorSequenceListOptions(optionsCategory)
     -- Show All Sequences
     do
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "showAllMacros", Statics.All, GSEOptions.filterList, Settings.VarType.Boolean, L["Show All Sequences in Editor"], true)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "showAllMacros", Statics.All, GSE.GSEOptions.filterList, Settings.VarType.Boolean, L["Show All Sequences in Editor"], true)
         setting:SetValueChangedCallback(RefreshOpenEditorTrees)
         Settings.CreateCheckbox(optionsCategory, setting, "Show every sequence available to this character in the editor tree.")
     end
     -- showClassMacros
     do
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "showClassMacros", Statics.Class, GSEOptions.filterList, Settings.VarType.Boolean, L["Show Class Sequences in Editor"], true)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "showClassMacros", Statics.Class, GSE.GSEOptions.filterList, Settings.VarType.Boolean, L["Show Class Sequences in Editor"], true)
         setting:SetValueChangedCallback(RefreshOpenEditorTrees)
         Settings.CreateCheckbox(optionsCategory, setting, L["By setting this value the Sequence Editor will show every sequence for your class.  Turning this off will only show the class sequences for your current specialisation."])
     end
     -- showGlobalMacros
     do
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "showGlobalMacros", Statics.Global, GSEOptions.filterList, Settings.VarType.Boolean, L["Show Global Sequences in Editor"], true)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "showGlobalMacros", Statics.Global, GSE.GSEOptions.filterList, Settings.VarType.Boolean, L["Show Global Sequences in Editor"], true)
         setting:SetValueChangedCallback(RefreshOpenEditorTrees)
         Settings.CreateCheckbox(optionsCategory, setting, L["This shows the Global Sequences available as well as those for your class."])
     end
     -- showCurrentSpells
     do
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "showCurrentSpells", "showCurrentSpells", GSEOptions, Settings.VarType.Boolean, L["Show Current Spells"], true)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "showCurrentSpells", "showCurrentSpells", GSE.GSEOptions, Settings.VarType.Boolean, L["Show Current Spells"], true)
         setting:SetValueChangedCallback(RefreshOpenEditorContent)
         Settings.CreateCheckbox(optionsCategory, setting, L["GSE stores the base spell and asks WoW to use that ability.  WoW will then choose the current version of the spell.  This toggle switches between showing the Base Spell or the Current Spell."])
     end
     -- forgetLastSequenceOnLogout
     do
         -- SetDefaultOptions only fires on a fresh install (it is gated on
-        -- DebugModules), so an upgraded GSEOptions has no key here at all.
+        -- DebugModules), so an upgraded GSE.GSEOptions has no key here at all.
         -- Normalise it to a real boolean before registering, otherwise the
         -- checkbox is bound to a nil variable on every existing install.
-        if GSEOptions.forgetLastSequenceOnLogout == nil then
-            GSEOptions.forgetLastSequenceOnLogout = false
+        if GSE.GSEOptions.forgetLastSequenceOnLogout == nil then
+            GSE.GSEOptions.forgetLastSequenceOnLogout = false
         end
         -- No value-changed callback: nothing on screen depends on this. It is
         -- read once, at PLAYER_LOGOUT (GSE/API/Events.lua).
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "forgetLastSequenceOnLogout", "forgetLastSequenceOnLogout", GSEOptions, Settings.VarType.Boolean, L["Forget Last Opened Sequence on Logout"], false)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "forgetLastSequenceOnLogout", "forgetLastSequenceOnLogout", GSE.GSEOptions, Settings.VarType.Boolean, L["Forget Last Opened Sequence on Logout"], false)
         Settings.CreateCheckbox(optionsCategory, setting, L["When enabled, GSE forgets which sequence you had open when you log out or reload, so the editor opens fresh next session instead of returning to where you left off.  Within a session the editor still reopens where you were."])
     end
     -- Focus Highlight Tint (master toggle for the rail-color fill on the
@@ -1663,7 +1662,7 @@ function AddEditorSequenceListOptions(optionsCategory)
     -- whether the tint shows at all; the Proc + Brightness controls below
     -- only affect the border-pulse animation, which is independent).
     do
-        local setting = Settings.RegisterAddOnSetting(optionsCategory, "focusHighlightTint", "FocusHighlightTint", GSEOptions, Settings.VarType.Boolean, L["Focus Highlight Tint"] or "Focus Highlight Tint", true)
+        local setting = Settings.RegisterAddOnSetting(optionsCategory, "focusHighlightTint", "FocusHighlightTint", GSE.GSEOptions, Settings.VarType.Boolean, L["Focus Highlight Tint"] or "Focus Highlight Tint", true)
         setting:SetValueChangedCallback(function()
             if GSE.GUI and GSE.GUI.RefreshFocusHighProc then GSE.GUI.RefreshFocusHighProc() end
         end)
@@ -1721,7 +1720,7 @@ function AddEditorSequenceListOptions(optionsCategory)
         local VALID_TYPES = { OFF=true, PULSE=true, FLASH=true, THROB=true, BREATHE=true, STROBE=true }
         local LEGACY_MIGRATION = { LOW = "BREATHE", MEDIUM = "PULSE", HIGH = "THROB" }
         local function GetValue()
-            local v = GSEOptions and GSEOptions.FocusHighProc
+            local v = GSE.GSEOptions and GSE.GSEOptions.FocusHighProc
             if type(v) == "string" then
                 local up = v:upper()
                 if LEGACY_MIGRATION[up] then up = LEGACY_MIGRATION[up] end
@@ -1730,7 +1729,7 @@ function AddEditorSequenceListOptions(optionsCategory)
             return "PULSE"
         end
         local function SetValue(val)
-            GSEOptions.FocusHighProc = val
+            GSE.GSEOptions.FocusHighProc = val
             if GSE.GUI and GSE.GUI.RefreshFocusHighProc then GSE.GUI.RefreshFocusHighProc() end
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "focusHighProc", Settings.VarType.String, L["Focus Highlight Proc"] or "Focus Highlight Proc", "PULSE", GetValue, SetValue)
@@ -1755,7 +1754,7 @@ function AddEditorSequenceListOptions(optionsCategory)
     do
         local VALID_LEVELS = { LOW=true, MEDIUM=true, HIGH=true }
         local function GetValue()
-            local v = GSEOptions and GSEOptions.FocusHighProcBrightness
+            local v = GSE.GSEOptions and GSE.GSEOptions.FocusHighProcBrightness
             if type(v) == "string" then
                 local up = v:upper()
                 if VALID_LEVELS[up] then return up end
@@ -1763,7 +1762,7 @@ function AddEditorSequenceListOptions(optionsCategory)
             return "MEDIUM"
         end
         local function SetValue(val)
-            GSEOptions.FocusHighProcBrightness = val
+            GSE.GSEOptions.FocusHighProcBrightness = val
             if GSE.GUI and GSE.GUI.RefreshFocusHighProc then GSE.GUI.RefreshFocusHighProc() end
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "focusHighProcBrightness", Settings.VarType.String, L["Focus Highlight Brightness"] or "Focus Highlight Brightness", "MEDIUM", GetValue, SetValue)
@@ -2024,11 +2023,11 @@ end
 --     registered." when empty.
 -- =========================================================================
 
--- The GSE Action Bar module's switch (GSE_Actionbar): on loads it, off
+-- The GSE Action Bar module's switch (GSE/Actionbar): on starts it, off
 -- turns the whole bar off (GSE.SetActionBarEnabled). Returns its initializer,
 -- for the bar's one setting here, greyed out under it until the module has
 -- loaded -- and so if it fails to. Everything else about the bars is set in
--- WoW's Edit Mode, which every client has (GSE_Actionbar/EditMode.lua).
+-- WoW's Edit Mode, which every client has (GSE/Actionbar/EditMode.lua).
 local function addActionBarModuleSwitch(optionsCategory)
     local function GetValue() return GSE.ActionBarEnabled() end
     local function SetValue(value)
@@ -2080,27 +2079,27 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {name = "Modifier Hold to Pause", tooltip = L["When enabled, holding the matching modifier sends an empty macro instead of advancing the sequence step."]}))
         end
         do
-            local function GetValue() return GSEOptions.ShiftPause == true end
+            local function GetValue() return GSE.GSEOptions.ShiftPause == true end
             local function SetValue(val)
-                GSEOptions.ShiftPause = val
+                GSE.GSEOptions.ShiftPause = val
                 GSE.GUICall("GUIConfirmReloadUI")
             end
             local setting = Settings.RegisterProxySetting(troubleOptions, "pauseOnShift", Settings.VarType.Boolean, L["Pause Sequences While Shift Is Held"], false, GetValue, SetValue)
             Settings.CreateCheckbox(troubleOptions, setting, L["When enabled, holding Shift makes GSE send an empty macro and stops the sequence from advancing until Shift is released."])
         end
         do
-            local function GetValue() return GSEOptions.AltPause == true end
+            local function GetValue() return GSE.GSEOptions.AltPause == true end
             local function SetValue(val)
-                GSEOptions.AltPause = val
+                GSE.GSEOptions.AltPause = val
                 GSE.GUICall("GUIConfirmReloadUI")
             end
             local setting = Settings.RegisterProxySetting(troubleOptions, "pauseOnAlt", Settings.VarType.Boolean, L["Pause Sequences While Alt Is Held"], false, GetValue, SetValue)
             Settings.CreateCheckbox(troubleOptions, setting, L["When enabled, holding Alt makes GSE send an empty macro and stops the sequence from advancing until Alt is released."])
         end
         do
-            local function GetValue() return GSEOptions.CtrlPause == true end
+            local function GetValue() return GSE.GSEOptions.CtrlPause == true end
             local function SetValue(val)
-                GSEOptions.CtrlPause = val
+                GSE.GSEOptions.CtrlPause = val
                 GSE.GUICall("GUIConfirmReloadUI")
             end
             local setting = Settings.RegisterProxySetting(troubleOptions, "pauseOnCtrl", Settings.VarType.Boolean, L["Pause Sequences While Ctrl Is Held"], false, GetValue, SetValue)
@@ -2116,9 +2115,9 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             -- lives in a secure snippet stamped onto the button at build time
             -- (Statics.MacroResetSkeleton), so it only changes once the button
             -- is rebuilt.
-            local function GetValue() return GSEOptions.AnnounceMacroReset == true end
+            local function GetValue() return GSE.GSEOptions.AnnounceMacroReset == true end
             local function SetValue(val)
-                GSEOptions.AnnounceMacroReset = val
+                GSE.GSEOptions.AnnounceMacroReset = val
                 GSE.GUICall("GUIConfirmReloadUI")
             end
             local setting = Settings.RegisterProxySetting(troubleOptions, "announceMacroReset", Settings.VarType.Boolean, L["Announce Manual Sequence Resets"], false, GetValue, SetValue)
@@ -2131,7 +2130,7 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {name = "Spell Translations", tooltip = L["How the sequence editor turns spell IDs into spell names as you edit."]}))
         end
         do
-            -- Delayed spell translation toggle (GSEOptions.DelayedSpellTranslations),
+            -- Delayed spell translation toggle (GSE.GSEOptions.DelayedSpellTranslations),
             -- read live by the editor via GSE.ShouldTranslateLive() (no reload):
             --   off (default) - translate/colour live as you type while editing.
             --   on            - always defer translation to focus-loss, to reduce
@@ -2139,8 +2138,8 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             -- The authored macro is always stored as you type either way; only the
             -- derived translation/colouring is deferred. Editor only - nothing is
             -- translated during normal gameplay.
-            local function GetValue() return GSEOptions.DelayedSpellTranslations == true end
-            local function SetValue(val) GSEOptions.DelayedSpellTranslations = val end
+            local function GetValue() return GSE.GSEOptions.DelayedSpellTranslations == true end
+            local function SetValue(val) GSE.GSEOptions.DelayedSpellTranslations = val end
             local setting = Settings.RegisterProxySetting(troubleOptions, "delayedSpellTranslations", Settings.VarType.Boolean, L["Delayed Spell Translations"], false, GetValue, SetValue)
             Settings.CreateCheckbox(troubleOptions, setting, L["Delay spell translations to reduce lag for users with older machines. When on, the sequence editor waits until you click out of a box to translate and colour spell IDs and names instead of doing it as you type. Off by default (live as you type while editing). This only affects the editor; nothing is translated during normal gameplay."])
         end
@@ -2157,10 +2156,10 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
                 L["Clear Spell Cache"],
                 "Clear",
                 function()
-                    GSESpellCache = {}
-                    GSESpellCache["enUS"] = {}
-                    if GSE.isEmpty(GSESpellCache[GetLocale()]) then
-                        GSESpellCache[GetLocale()] = {}
+                    GSE.GSESpellCache = {}
+                    GSE.GSESpellCache["enUS"] = {}
+                    if GSE.isEmpty(GSE.GSESpellCache[GetLocale()]) then
+                        GSE.GSESpellCache[GetLocale()] = {}
                     end
                 end,
                 L["This function will clear the spell cache and any mappings between individual spellIDs and spellnames."]
@@ -2201,14 +2200,14 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {name = "Editor Draw Diagnostics", tooltip = "Switches for narrowing down editor drawing and redraw problems."}))
         end
         do
-            local function GetValue() return not GSEOptions.NoWidgetPool end
-            local function SetValue(val) GSEOptions.NoWidgetPool = not val end
+            local function GetValue() return not GSE.GSEOptions.NoWidgetPool end
+            local function SetValue(val) GSE.GSEOptions.NoWidgetPool = not val end
             local setting = Settings.RegisterProxySetting(troubleOptions, "gseWidgetPool", Settings.VarType.Boolean, "Reuse editor widgets", true, GetValue, SetValue)
             Settings.CreateCheckbox(troubleOptions, setting, "The editor reuses its edit boxes and labels instead of rebuilding them, which keeps large sequences responsive. Turn this OFF only to test whether a drawing or data problem is caused by that reuse -- the editor will be slower. Same as /gse widgetpool on|off. Reload after changing for a clean start.")
         end
         do
-            local function GetValue() return not GSEOptions.NoLayoutBatch end
-            local function SetValue(val) GSEOptions.NoLayoutBatch = not val end
+            local function GetValue() return not GSE.GSEOptions.NoLayoutBatch end
+            local function SetValue(val) GSE.GSEOptions.NoLayoutBatch = not val end
             local setting = Settings.RegisterProxySetting(troubleOptions, "gseLayoutBatch", Settings.VarType.Boolean, "Batch editor layout", true, GetValue, SetValue)
             Settings.CreateCheckbox(troubleOptions, setting, "The editor lays out each batch of blocks once rather than after every block, which makes opening a long sequence much faster. Turn this OFF only to test whether a layout problem is caused by that batching. Same as /gse layoutbatch on|off. Reopen the editor to apply.")
         end
@@ -2218,9 +2217,9 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {name = "Keypress Diagnostics", tooltip = L["Keybinding Tools"]}))
         end
         do
-            local function GetValue() return GSEOptions.DebugPrintModConditionsOnKeyPress end
+            local function GetValue() return GSE.GSEOptions.DebugPrintModConditionsOnKeyPress end
             local function SetValue(val)
-                GSEOptions.DebugPrintModConditionsOnKeyPress = val
+                GSE.GSEOptions.DebugPrintModConditionsOnKeyPress = val
                 GSE.GUICall("GUIConfirmReloadUI")
             end
             local setting = Settings.RegisterProxySetting(troubleOptions, "printKeyPressModifiers", Settings.VarType.Boolean, L["Print Active Modifiers on Click"], false, GetValue, SetValue)
@@ -2250,48 +2249,48 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
         local colours = {
             { header = "General Text" },
             { label = L["Title Colour"],              desc = L["Picks a Custom Colour for the Mod Names."],
-              get = function() return GSE.GUIGetColour(GSEOptions.TitleColour) end,
-              set = function(r,g,b) GSEOptions.TitleColour    = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.TitleColour) end,
+              set = function(r,g,b) GSE.GSEOptions.TitleColour    = toHex(r,g,b) end },
             { label = L["Info Colour"],               desc = L["Picks a Custom Colour for informational and debug output."],
-              get = function() return GSE.GUIGetColour(GSEOptions.AuthorColour) end,
-              set = function(r,g,b) GSEOptions.AuthorColour   = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.AuthorColour) end,
+              set = function(r,g,b) GSE.GSEOptions.AuthorColour   = toHex(r,g,b) end },
             { label = L["Command Colour"],            desc = L["Picks a Custom Colour for the Commands."],
-              get = function() return GSE.GUIGetColour(GSEOptions.CommandColour) end,
-              set = function(r,g,b) GSEOptions.CommandColour  = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.CommandColour) end,
+              set = function(r,g,b) GSE.GSEOptions.CommandColour  = toHex(r,g,b) end },
             { label = L["Emphasis Colour"],           desc = L["Picks a Custom Colour for emphasis."],
-              get = function() return GSE.GUIGetColour(GSEOptions.EmphasisColour) end,
-              set = function(r,g,b) GSEOptions.EmphasisColour = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.EmphasisColour) end,
+              set = function(r,g,b) GSE.GSEOptions.EmphasisColour = toHex(r,g,b) end },
             { label = L["Normal Colour"],             desc = L["Picks a Custom Colour to be used normally."],
-              get = function() return GSE.GUIGetColour(GSEOptions.NormalColour) end,
-              set = function(r,g,b) GSEOptions.NormalColour   = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.NormalColour) end,
+              set = function(r,g,b) GSE.GSEOptions.NormalColour   = toHex(r,g,b) end },
             { header = "Macro Editor Syntax" },
             { label = L["Slash Commands"],            desc = L["Picks a Custom Colour for WoW macro slash commands like /cast and /use."],
-              get = function() return GSE.GUIGetColour(GSEOptions.WOWSHORTCUTS) end,
-              set = function(r,g,b) GSEOptions.WOWSHORTCUTS   = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.WOWSHORTCUTS) end,
+              set = function(r,g,b) GSE.GSEOptions.WOWSHORTCUTS   = toHex(r,g,b) end },
             { label = L["Modifiers & Functions"],     desc = L["Picks a Custom Colour for conditional modifiers and standard functions."],
-              get = function() return GSE.GUIGetColour(GSEOptions.STANDARDFUNCS) end,
-              set = function(r,g,b) GSEOptions.STANDARDFUNCS  = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.STANDARDFUNCS) end,
+              set = function(r,g,b) GSE.GSEOptions.STANDARDFUNCS  = toHex(r,g,b) end },
             { label = L["Conditionals & Comments"],   desc = L["Picks a Custom Colour for macro conditionals eg [mod:shift] and comments."],
-              get = function() return GSE.GUIGetColour(GSEOptions.COMMENT) end,
-              set = function(r,g,b) GSEOptions.COMMENT        = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.COMMENT) end,
+              set = function(r,g,b) GSE.GSEOptions.COMMENT        = toHex(r,g,b) end },
             { label = L["Spells & Action Labels"],    desc = L["Picks a Custom Colour for spell names and action block type labels."],
-              get = function() return GSE.GUIGetColour(GSEOptions.KEYWORD) end,
-              set = function(r,g,b) GSEOptions.KEYWORD        = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.KEYWORD) end,
+              set = function(r,g,b) GSE.GSEOptions.KEYWORD        = toHex(r,g,b) end },
             { label = L["Logic & Comparison"],        desc = L["Picks a Custom Colour for logic and comparison operators such as == and or."],
-              get = function() return GSE.GUIGetColour(GSEOptions.EQUALS) end,
-              set = function(r,g,b) GSEOptions.EQUALS         = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.EQUALS) end,
+              set = function(r,g,b) GSE.GSEOptions.EQUALS         = toHex(r,g,b) end },
             { label = L["Table Operators"],           desc = L["Picks a Custom Colour for table operators such as { } and ..."],
-              get = function() return GSE.GUIGetColour(GSEOptions.CONCAT) end,
-              set = function(r,g,b) GSEOptions.CONCAT         = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.CONCAT) end,
+              set = function(r,g,b) GSE.GSEOptions.CONCAT         = toHex(r,g,b) end },
             { label = L["Numbers & Operators"],       desc = L["Picks a Custom Colour for numbers and arithmetic operators."],
-              get = function() return GSE.GUIGetColour(GSEOptions.NUMBER) end,
-              set = function(r,g,b) GSEOptions.NUMBER         = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.NUMBER) end,
+              set = function(r,g,b) GSE.GSEOptions.NUMBER         = toHex(r,g,b) end },
             { label = L["Bracket Operators"],         desc = L["Picks a Custom Colour for array bracket operators [ ]."],
-              get = function() return GSE.GUIGetColour(GSEOptions.STRING) end,
-              set = function(r,g,b) GSEOptions.STRING         = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.STRING) end,
+              set = function(r,g,b) GSE.GSEOptions.STRING         = toHex(r,g,b) end },
             { label = L["Unknown Colour"],            desc = L["Picks a Custom Colour to be used for unknown terms."],
-              get = function() return GSE.GUIGetColour(GSEOptions.UNKNOWN) end,
-              set = function(r,g,b) GSEOptions.UNKNOWN        = toHex(r,g,b) end },
+              get = function() return GSE.GUIGetColour(GSE.GSEOptions.UNKNOWN) end,
+              set = function(r,g,b) GSE.GSEOptions.UNKNOWN        = toHex(r,g,b) end },
         }
 
         local colourInits = {}
@@ -2490,9 +2489,9 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
         do
             -- The tree whole, or cut down to the open tab's part. Never
             -- chosen is whole, as a new install is set.
-            local function GetValue() return GSEOptions.EditorFullTree ~= false end
+            local function GetValue() return GSE.GSEOptions.EditorFullTree ~= false end
             local function SetValue(value)
-                GSEOptions.EditorFullTree = value and true or false
+                GSE.GSEOptions.EditorFullTree = value and true or false
                 if GSE.GUI and GSE.GUI.RefreshEditorTabsHidden then GSE.GUI.RefreshEditorTabsHidden() end
             end
             local setting = Settings.RegisterProxySetting(windowOptions, "gseEditorFullTree", Settings.VarType.Boolean, L["Show the Full Tree"], true, GetValue, SetValue)
@@ -2500,9 +2499,9 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
         end
         do
             -- The tabs alone. With none to turn the tree by, it is whole.
-            local function GetValue() return GSEOptions.HideEditorTabs == true end
+            local function GetValue() return GSE.GSEOptions.HideEditorTabs == true end
             local function SetValue(value)
-                GSEOptions.HideEditorTabs = value and true or nil
+                GSE.GSEOptions.HideEditorTabs = value and true or nil
                 if GSE.GUI and GSE.GUI.RefreshEditorTabsHidden then GSE.GUI.RefreshEditorTabsHidden() end
             end
             local setting = Settings.RegisterProxySetting(windowOptions, "gseHideEditorTabs", Settings.VarType.Boolean, L["Hide the Editor's Tabs"], false, GetValue, SetValue)
@@ -2549,9 +2548,9 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {name = L["Debug Mode Options"], tooltip = L["Debug Mode Options"]}))
         end
         do
-            local function GetValue() return GSEOptions.debug end
+            local function GetValue() return GSE.GSEOptions.debug end
             local function SetValue(val)
-                GSEOptions.debug = val
+                GSE.GSEOptions.debug = val
                 GSE.PrintDebugMessage("Debug Mode Enabled", GNOME)
             end
             local setting = Settings.RegisterProxySetting(debugOptions, "enableDebugMode", Settings.VarType.Boolean, L["Enable Mod Debug Mode"], false, GetValue, SetValue)
@@ -2562,14 +2561,14 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
             layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {name = L["Debug Output Options"], tooltip = L["Debug Output Options"]}))
         end
         do
-            local function GetValue() return GSEOptions.sendDebugOutputToChatWindow end
-            local function SetValue(val) GSEOptions.sendDebugOutputToChatWindow = val end
+            local function GetValue() return GSE.GSEOptions.sendDebugOutputToChatWindow end
+            local function SetValue(val) GSE.GSEOptions.sendDebugOutputToChatWindow = val end
             local setting = Settings.RegisterProxySetting(debugOptions, "debugChat", Settings.VarType.Boolean, L["Display debug messages in Chat Window"], false, GetValue, SetValue)
             Settings.CreateCheckbox(debugOptions, setting, L["This will display debug messages in the Chat window."])
         end
         do
-            local function GetValue() return GSEOptions.sendDebugOutputToDebugOutput end
-            local function SetValue(val) GSEOptions.sendDebugOutputToDebugOutput = val end
+            local function GetValue() return GSE.GSEOptions.sendDebugOutputToDebugOutput end
+            local function SetValue(val) GSE.GSEOptions.sendDebugOutputToDebugOutput = val end
             local setting = Settings.RegisterProxySetting(debugOptions, "storeDebugOutput", Settings.VarType.Boolean, L["Store Debug Messages"], false, GetValue, SetValue)
             Settings.CreateCheckbox(debugOptions, setting, L["Store output of debug messages in a Global Variable that can be referrenced by other mods."])
         end
@@ -2579,8 +2578,8 @@ local function createBlizzOptions(category, pluginOptions, colourOptions, genera
         end
         for k, _ in pairs(Statics.DebugModules) do
             local modKey = k
-            local function GetValue() return GSEOptions.DebugModules[modKey] end
-            local function SetValue(val) GSEOptions.DebugModules[modKey] = val end
+            local function GetValue() return GSE.GSEOptions.DebugModules[modKey] end
+            local function SetValue(val) GSE.GSEOptions.DebugModules[modKey] = val end
             local setting = Settings.RegisterProxySetting(debugOptions, "debug_" .. modKey, Settings.VarType.Boolean, modKey, false, GetValue, SetValue)
             Settings.CreateCheckbox(debugOptions, setting, L["This will display debug messages for the "] .. modKey)
         end
@@ -2635,31 +2634,31 @@ function GSE:CreateConfigPanels()
         end
         -- Hide Login Message
         do
-            local setting = Settings.RegisterAddOnSetting(generalOptions, "hideLogin", "HideLoginMessage", GSEOptions, Settings.VarType.Boolean, L["Hide Login Message"], true)
+            local setting = Settings.RegisterAddOnSetting(generalOptions, "hideLogin", "HideLoginMessage", GSE.GSEOptions, Settings.VarType.Boolean, L["Hide Login Message"], true)
             Settings.CreateCheckbox(generalOptions, setting, L["Hides the message that GSE is loaded."])
         end
         -- Hide Minimap icon
         do
-            local setting = Settings.RegisterAddOnSetting(generalOptions, "minimapIcon", "hide", GSEOptions.showMiniMap, Settings.VarType.Boolean, L["Hide Minimap Icon"], true)
+            local setting = Settings.RegisterAddOnSetting(generalOptions, "minimapIcon", "hide", GSE.GSEOptions.showMiniMap, Settings.VarType.Boolean, L["Hide Minimap Icon"], true)
             setting:SetValueChangedCallback(function ()
                 if GSE.LDB then
-                    GSE.MiniMapControl(GSEOptions.showMiniMap.hide)
+                    GSE.MiniMapControl(GSE.GSEOptions.showMiniMap.hide)
                 end
             end)
             Settings.CreateCheckbox(generalOptions, setting, L["Hide Minimap Icon for LibDataBroker (LDB) data text."])
         end
         -- Show Other Users
         do
-            local setting = Settings.RegisterAddOnSetting(generalOptions, "showothergseusersintooltip", "showGSEUsers", GSEOptions, Settings.VarType.Boolean, L["Show GSE Users in LDB"], true)
+            local setting = Settings.RegisterAddOnSetting(generalOptions, "showothergseusersintooltip", "showGSEUsers", GSE.GSEOptions, Settings.VarType.Boolean, L["Show GSE Users in LDB"], true)
             Settings.CreateCheckbox(generalOptions, setting, L["GSE has a LibDataBroker (LDB) data feed.  List Other GSE Users and their version when in a group on the tooltip to this feed."])
         end
         -- Show OOC Queue
         do
-            local setting = Settings.RegisterAddOnSetting(generalOptions, "showoocqueueintooltip", "showGSEoocqueue", GSEOptions, Settings.VarType.Boolean, L["Show OOC Queue in LDB"], true)
+            local setting = Settings.RegisterAddOnSetting(generalOptions, "showoocqueueintooltip", "showGSEoocqueue", GSE.GSEOptions, Settings.VarType.Boolean, L["Show OOC Queue in LDB"], true)
             Settings.CreateCheckbox(generalOptions, setting, L["GSE has a LibDataBroker (LDB) data feed.  Set this option to show queued Out of Combat events in the tooltip."])
         end
         -- One Action Bar section: the GSE Action Bar's switch (its bars are
-        -- set up in WoW's Edit Mode, GSE_Actionbar/EditMode.lua), then the
+        -- set up in WoW's Edit Mode, GSE/Actionbar/EditMode.lua), then the
         -- override options.
         do
             local layout = SettingsPanel:GetLayout(generalOptions)
@@ -2697,7 +2696,7 @@ function GSE:CreateConfigPanels()
         -- Last in the section. Button Binding popup: the right-click menu runs on every client,
         -- so its switch is on every client too.
         do
-            local setting = Settings.RegisterAddOnSetting(generalOptions, "actionbaroverpopup", "actionBarOverridePopup", GSEOptions, Settings.VarType.Boolean, L["Action Bar Override Popup"], true)
+            local setting = Settings.RegisterAddOnSetting(generalOptions, "actionbaroverpopup", "actionBarOverridePopup", GSE.GSEOptions, Settings.VarType.Boolean, L["Action Bar Override Popup"], true)
             Settings.CreateCheckbox(generalOptions, setting, L["Show a sequence picker popup when right-clicking an empty actionbar button outside of combat."])
             -- With the menu on, the classic clients' empty buttons are shown for it (Events.lua).
             setting:SetValueChangedCallback(function() GSE.UpdateEmptyButtons() end)
@@ -2708,25 +2707,25 @@ function GSE:CreateConfigPanels()
         if GSE.OnBuildClickTimingOptions then GSE.OnBuildClickTimingOptions(generalOptions) end
 
         do
-            if GSE.isEmpty(GSEOptions.MacroResetModifiers) then GSE.resetMacroResetModifiers() end
+            if GSE.isEmpty(GSE.GSEOptions.MacroResetModifiers) then GSE.resetMacroResetModifiers() end
 
             do
                 local layout = SettingsPanel:GetLayout(ResetOptions)
                 layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {["name"] = "Out of Combat Reset", ["tooltip"] = L["Reset Sequences when out of combat"]}))
             end
             do
-                if GSE.isEmpty(GSE_C) then GSE_C = {} end
-                local setting = Settings.RegisterAddOnSetting(ResetOptions, "charresetOOC", "resetOOC", GSE_C, Settings.VarType.Boolean, "This Character - Reset Sequences when out of combat", true)
+                if GSE.isEmpty(GSE.GSE_C) then GSE.GSE_C = {} end
+                local setting = Settings.RegisterAddOnSetting(ResetOptions, "charresetOOC", "resetOOC", GSE.GSE_C, Settings.VarType.Boolean, "This Character - Reset Sequences when out of combat", true)
                 Settings.CreateCheckbox(ResetOptions, setting, "This character setting overrides the global default.")
             end
             do
-                local setting = Settings.RegisterAddOnSetting(ResetOptions, "resetOOC", "resetOOC", GSEOptions, Settings.VarType.Boolean, "Global Default - Reset Sequences when out of combat", true)
+                local setting = Settings.RegisterAddOnSetting(ResetOptions, "resetOOC", "resetOOC", GSE.GSEOptions, Settings.VarType.Boolean, "Global Default - Reset Sequences when out of combat", true)
                 Settings.CreateCheckbox(ResetOptions, setting, "Default reset behavior used when this character does not have its own setting.")
             end
 
             local function AddResetOption(settingID, optionKey, label)
                 label = SafeOptionText(label, optionKey)
-                local setting = Settings.RegisterAddOnSetting(ResetOptions, settingID, optionKey, GSEOptions.MacroResetModifiers, Settings.VarType.Boolean, label, false)
+                local setting = Settings.RegisterAddOnSetting(ResetOptions, settingID, optionKey, GSE.GSEOptions.MacroResetModifiers, Settings.VarType.Boolean, label, false)
                 setting:SetValueChangedCallback(function()
                     GSE.GUICall("GUIConfirmReloadUI")
                 end)
@@ -2780,5 +2779,3 @@ function GSE:CreateConfigPanels()
 
 end
 GSE:CreateConfigPanels()
-end
-table.insert(ns.deferred, setup)

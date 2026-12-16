@@ -1,4 +1,8 @@
-local _, ns = ...
+local _, addon = ...
+-- Folded into GSE by the patron build: GSE.Module gives the QoL module its own
+-- namespace. Loaded as the GSE_QoL addon instead (a development install), it
+-- has the addon table of its own.
+local ns = addon.Module and addon.Module("QoL") or addon
 ns.deferred = ns.deferred or {}
 
 local function setup()
@@ -244,14 +248,14 @@ GSE.OnBuildClickTimingOptions = function(optionsCategory)
         layout:AddInitializer(Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", {["name"] = "MS Click Timing", ["tooltip"] = "Used for PAUSE Block Calculations"}))
     end
 
-    if GSE.isEmpty(GSE_C) then GSE_C = {} end
+    if GSE.isEmpty(GSE.GSE_C) then GSE.GSE_C = {} end
     do
         local function GetValue()
-            GSE_C.msClickRate = ClampNumber(GSE_C.msClickRate, 100, 1000, 250)
-            return GSE_C.msClickRate
+            GSE.GSE_C.msClickRate = ClampNumber(GSE.GSE_C.msClickRate, 100, 1000, 250)
+            return GSE.GSE_C.msClickRate
         end
         local function SetValue(value)
-            GSE_C.msClickRate = ClampNumber(value, 100, 1000, 250)
+            GSE.GSE_C.msClickRate = ClampNumber(value, 100, 1000, 250)
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "charmsClickRate", Settings.VarType.Number, "This Character - MS Click Rate", 250, GetValue, SetValue)
         local options = Settings.CreateSliderOptions(100, 1000, 1)
@@ -261,11 +265,11 @@ GSE.OnBuildClickTimingOptions = function(optionsCategory)
 
     do
         local function GetValue()
-            GSEOptions.msClickRate = ClampNumber(GSEOptions.msClickRate, 100, 1000, 250)
-            return GSEOptions.msClickRate
+            GSE.GSEOptions.msClickRate = ClampNumber(GSE.GSEOptions.msClickRate, 100, 1000, 250)
+            return GSE.GSEOptions.msClickRate
         end
         local function SetValue(value)
-            GSEOptions.msClickRate = ClampNumber(value, 100, 1000, 250)
+            GSE.GSEOptions.msClickRate = ClampNumber(value, 100, 1000, 250)
         end
         local setting = Settings.RegisterProxySetting(optionsCategory, "msClickRate", Settings.VarType.Number, "Global Default - MS Click Rate", 250, GetValue, SetValue)
         local options = Settings.CreateSliderOptions(100, 1000, 1)
@@ -1090,7 +1094,7 @@ local function attachMacroLineBuilder(widget, menuOwner, opts)
         -- does not mean two casts -- it makes one spell name that cannot
         -- exist. The translator draws the same line: it splits a castsequence
         -- on its commas and resolves each element (a bad one comes back in
-        -- GSEOptions.UNKNOWN, which is how the author finds out), and does no
+        -- GSE.GSEOptions.UNKNOWN, which is how the author finds out), and does no
         -- such thing for any other command. So a comma the menu adds anywhere
         -- else is text the author gets no warning about.
         --
@@ -1129,7 +1133,7 @@ local function attachMacroLineBuilder(widget, menuOwner, opts)
         -- inside, and it does not fall back to the line end from inside a
         -- bracket group. Splitting a word is safe to allow because the editor
         -- already says so: the translator resolves a castsequence element by
-        -- element, so both halves come back in GSEOptions.UNKNOWN -- "Bra" and
+        -- element, so both halves come back in GSE.GSEOptions.UNKNOWN -- "Bra" and
         -- "vo" go red, which is true, and the author fixes it. A pick that
         -- quietly ignores the caret produces no such signal.
         -- The line end is the fallback only when there is no caret on this row
@@ -1468,7 +1472,7 @@ if GSE.GameMode >= 11 then
     -- standard Blizzard APIs (11.0+); the panel rebuilds each open from
     -- the initializer data so the displayed text always reflects what
     -- was saved.
-    -- Prefer the subcategory pre-registered by GSE_Options/Options.lua
+    -- Prefer the subcategory pre-registered by GSE/Options/Options.lua
     -- (createBlizzOptions) so this page sits ABOVE Tools & Diagnostics. Fall
     -- back to registering our own (lands last) if it isn't there for any reason.
     local skyOptions = GSE.SkyridingOptionsCategory or Settings.RegisterVerticalLayoutSubcategory(
@@ -1494,8 +1498,8 @@ if GSE.GameMode >= 11 then
         local slotIndex = self.gseSlot
         local binding
         if key == "ESCAPE" then
-            if GSE.isEmpty(GSEOptions.SkyRidingBinds) then GSEOptions.SkyRidingBinds = {} end
-            GSEOptions.SkyRidingBinds[tostring(slotIndex)] = nil
+            if GSE.isEmpty(GSE.GSEOptions.SkyRidingBinds) then GSE.GSEOptions.SkyRidingBinds = {} end
+            GSE.GSEOptions.SkyRidingBinds[tostring(slotIndex)] = nil
             binding = L["Not Bound"]
         else
             local mods = ""
@@ -1503,8 +1507,8 @@ if GSE.GameMode >= 11 then
             if IsAltKeyDown()     then mods = "ALT-"  .. mods end
             if IsShiftKeyDown()   then mods = "SHIFT-".. mods end
             binding = mods .. key
-            if GSE.isEmpty(GSEOptions.SkyRidingBinds) then GSEOptions.SkyRidingBinds = {} end
-            GSEOptions.SkyRidingBinds[tostring(slotIndex)] = binding
+            if GSE.isEmpty(GSE.GSEOptions.SkyRidingBinds) then GSE.GSEOptions.SkyRidingBinds = {} end
+            GSE.GSEOptions.SkyRidingBinds[tostring(slotIndex)] = binding
         end
         if GSE.UpdateVehicleBar then GSE.UpdateVehicleBar() end
         self:SetText(binding)
@@ -1526,7 +1530,7 @@ if GSE.GameMode >= 11 then
         local layout = SettingsPanel:GetLayout(skyOptions)
         local init = CreateSettingsButtonInitializer(
             L["Skyriding Button"] .. " " .. i,
-            (GSEOptions.SkyRidingBinds and GSEOptions.SkyRidingBinds[tostring(i)]) or L["Not Bound"],
+            (GSE.GSEOptions.SkyRidingBinds and GSE.GSEOptions.SkyRidingBinds[tostring(i)]) or L["Not Bound"],
             function(btnArg)
                 if not btnArg then return end
                 local btn = btnArg
@@ -1568,11 +1572,11 @@ if GSE.GameMode >= 11 then
     -- user changes a bind in Options.
     function GSE.UpdateVehicleBar()
         local tableval = {}
-        if GSE.isEmpty(GSEOptions.SkyRidingBinds) then
-            GSEOptions.SkyRidingBinds = {}
+        if GSE.isEmpty(GSE.GSEOptions.SkyRidingBinds) then
+            GSE.GSEOptions.SkyRidingBinds = {}
         end
         local tablevals = false
-        for k, v in pairs(GSEOptions.SkyRidingBinds) do
+        for k, v in pairs(GSE.GSEOptions.SkyRidingBinds) do
             table.insert(tableval, k .. "\001" .. v)
             tablevals = true
         end

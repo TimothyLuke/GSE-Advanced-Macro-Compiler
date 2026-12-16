@@ -31,20 +31,20 @@ function GSE.RegisterAddon(name, version, sequencenames, sequencetable)
         GSE.AddInPacks[name] = {}
         GSE.AddInPacks[name].Name = name
     end
-    if GSE.isEmpty(GSEOptions.AddInPacks) then
-        GSEOptions.AddInPacks = {}
+    if GSE.isEmpty(GSE.GSEOptions.AddInPacks) then
+        GSE.GSEOptions.AddInPacks = {}
     end
-    if GSE.isEmpty(GSEOptions.AddInPacks[name]) then
-        GSEOptions.AddInPacks[name] = {}
-        GSEOptions.AddInPacks[name].Name = name
+    if GSE.isEmpty(GSE.GSEOptions.AddInPacks[name]) then
+        GSE.GSEOptions.AddInPacks[name] = {}
+        GSE.GSEOptions.AddInPacks[name].Name = name
     end
 
-    if GSE.isEmpty(GSEOptions.AddInPacks[name].Version) then
+    if GSE.isEmpty(GSE.GSEOptions.AddInPacks[name].Version) then
         updateflag = true
-        GSEOptions.AddInPacks[name].Version = version
-    elseif GSEOptions.AddInPacks[name].Version ~= version then
+        GSE.GSEOptions.AddInPacks[name].Version = version
+    elseif GSE.GSEOptions.AddInPacks[name].Version ~= version then
         updateflag = true
-        GSEOptions.AddInPacks[name].Version = version
+        GSE.GSEOptions.AddInPacks[name].Version = version
     end
     GSE.AddInPacks[name].SequenceNames = sequencenames
     if sequencetable then

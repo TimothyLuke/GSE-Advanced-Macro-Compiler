@@ -8,7 +8,7 @@
 -- the author it happened. A comma list is /castsequence -- /cast takes a
 -- single action -- and the translator splits a castsequence on its commas and
 -- resolves each element separately, so the two halves of a split word come
--- back in GSEOptions.UNKNOWN. "Bra" and "vo" show red, which is a true
+-- back in GSE.GSEOptions.UNKNOWN. "Bra" and "vo" show red, which is a true
 -- statement about them: they are not spells. The author sees it and fixes it.
 -- A pick that quietly ignores the caret produces no such signal.
 --

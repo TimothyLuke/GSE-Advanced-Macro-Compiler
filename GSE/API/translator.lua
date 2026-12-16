@@ -121,7 +121,7 @@ local function rememberSpellName(spellName, spellID)
     if not canCacheSpellLookup(spellName, baseID, spellID) then
         return
     end
-    local cache = GSESpellCache and GSESpellCache[GetLocale()]
+    local cache = GSE.GSESpellCache and GSE.GSESpellCache[GetLocale()]
     if type(cache) ~= "table" then
         return
     end
@@ -143,9 +143,9 @@ function GSE.GetCurrentSpellID(spell)
 end
 
 function GSE.SanitizeSpellCache()
-    if GSE.isEmpty(GSESpellCache) then return end
+    if GSE.isEmpty(GSE.GSESpellCache) then return end
 
-    for _, cache in pairs(GSESpellCache) do
+    for _, cache in pairs(GSE.GSESpellCache) do
         if type(cache) == "table" then
             for spellName, spellID in pairs(cache) do
                 local baseSpell = findBaseSpellID(spellID)
@@ -211,7 +211,7 @@ local function translateStringUncached(instring, mode, cleanNewLines, dropAbsolu
                     --@debug@
                     GSE.PrintDebugMessage("cmd : \n" .. cmd .. " etc: " .. etc, GNOME)
                     --@end-debug@
-                    output = output .. GSEOptions.WOWSHORTCUTS .. "/" .. cmd .. Statics.StringReset .. " "
+                    output = output .. GSE.GSEOptions.WOWSHORTCUTS .. "/" .. cmd .. Statics.StringReset .. " "
                     if string.lower(cmd) == "use" then
                         local conditionals, mods, trinketstuff = GSE.GetConditionalsFromString(etc)
                         if conditionals then
@@ -221,7 +221,7 @@ local function translateStringUncached(instring, mode, cleanNewLines, dropAbsolu
                             --@end-debug@
                         end
                         if tonumber(trinketstuff) and tonumber(trinketstuff) < 17 then
-                            output = output .. GSEOptions.KEYWORD .. trinketstuff .. Statics.StringReset
+                            output = output .. GSE.GSEOptions.KEYWORD .. trinketstuff .. Statics.StringReset
                         else
                             if not cleanNewLines then
                                 trinketstuff = string.match(trinketstuff, "^%s*(.-)%s*$")
@@ -250,7 +250,7 @@ local function translateStringUncached(instring, mode, cleanNewLines, dropAbsolu
                                 -- Look for conditionals at the startattack
                                 local conditionals, mods, uetc = GSE.GetConditionalsFromString(w)
                                 if conditionals then
-                                    output = output .. GSEOptions.STANDARDFUNCS .. mods .. Statics.StringReset .. " "
+                                    output = output .. GSE.GSEOptions.STANDARDFUNCS .. mods .. Statics.StringReset .. " "
                                 end
 
                                 uetc = uetc:gsub("^%s*", "")
@@ -310,14 +310,14 @@ local function translateStringUncached(instring, mode, cleanNewLines, dropAbsolu
                         string.gsub(
                         output,
                         "/" .. v .. " ",
-                        GSEOptions.WOWSHORTCUTS .. "/" .. v .. " " .. Statics.StringReset
+                        GSE.GSEOptions.WOWSHORTCUTS .. "/" .. v .. " " .. Statics.StringReset
                     )
                 end
             else
                 --@debug@
                 GSE.PrintDebugMessage("Detected Comment " .. string.find(instring, "--", 1, true), GNOME)
                 --@end-debug@
-                output = output .. GSEOptions.CONCAT .. instring .. Statics.StringReset
+                output = output .. GSE.GSEOptions.CONCAT .. instring .. Statics.StringReset
             end
             -- If nothing was found, pass through
             if GSE.isEmpty(output) then
@@ -328,7 +328,7 @@ local function translateStringUncached(instring, mode, cleanNewLines, dropAbsolu
                         string.gsub(
                         output,
                         "/" .. v .. " ",
-                        GSEOptions.WOWSHORTCUTS .. "/" .. v .. " " .. Statics.StringReset
+                        GSE.GSEOptions.WOWSHORTCUTS .. "/" .. v .. " " .. Statics.StringReset
                     )
                 end
             end
@@ -402,7 +402,7 @@ function GSE.TranslateSpell(str, mode, cleanNewLines, absolute)
                 mode,
                 (cleanNewLines and cleanNewLines or false)
             )
-            output = output .. GSEOptions.KEYWORD .. returnval .. Statics.StringReset .. "; "
+            output = output .. GSE.GSEOptions.KEYWORD .. returnval .. Statics.StringReset .. "; "
         end
         if string.sub(output, string.len(output) - 1) == "; " then
             output = string.sub(output, 1, string.len(output) - 2)
@@ -430,7 +430,7 @@ function GSE.TranslateSpell(str, mode, cleanNewLines, absolute)
             etc = unguarded
         end
         if mode == Statics.TranslatorMode.Current then
-            if GSEOptions.showCurrentSpells then
+            if GSE.GSEOptions.showCurrentSpells then
                 local test = tonumber(etc)
                 if test then
                     local currentSpell = GSE.GetCurrentSpellID(test)
@@ -449,13 +449,13 @@ function GSE.TranslateSpell(str, mode, cleanNewLines, absolute)
             --@debug@
             GSE.PrintDebugMessage("Translating Spell ID : " .. etc .. " to " .. foundspell, GNOME)
             --@end-debug@
-            output = output .. toggleGuard .. GSEOptions.KEYWORD .. foundspell .. Statics.StringReset
+            output = output .. toggleGuard .. GSE.GSEOptions.KEYWORD .. foundspell .. Statics.StringReset
             found = true
         else
             --@debug@
             GSE.PrintDebugMessage("Did not find : " .. etc .. ".  Spell may no longer exist", GNOME)
             --@end-debug@
-            output = output .. toggleGuard .. GSEOptions.UNKNOWN .. etc .. Statics.StringReset
+            output = output .. toggleGuard .. GSE.GSEOptions.UNKNOWN .. etc .. Statics.StringReset
         end
     end
     return found, output
@@ -534,7 +534,7 @@ function GSE.GetConditionalsFromString(str)
         found = true
     end
 
-    mods = GSEOptions.COMMENT .. mods .. Statics.StringReset
+    mods = GSE.GSEOptions.COMMENT .. mods .. Statics.StringReset
     return found, mods, str
 end
 
@@ -556,7 +556,7 @@ end
 --
 -- The point of receiving other players' caches is that their locale's names
 -- become resolvable here, and the old fallback never reached them: it tried
--- GSESpellCache[GetLocale()] and then "the enUS cache" -- which on an enUS
+-- GSE.GSESpellCache[GetLocale()] and then "the enUS cache" -- which on an enUS
 -- client is the SAME table twice, so a deDE name from a group member's cache
 -- could never be found. Try this client's locale first (most likely, and the
 -- authoritative one), then enUS, then everything else.
@@ -565,16 +565,16 @@ end
 -- cache arrived entirely from a foreign group member has no ["enUS"] key, and
 -- the old line indexed it unguarded.
 local function lookupCachedSpellID(spellName)
-    if GSE.isEmpty(spellName) or type(GSESpellCache) ~= "table" then
+    if GSE.isEmpty(spellName) or type(GSE.GSESpellCache) ~= "table" then
         return nil
     end
     for _, locale in ipairs({GetLocale(), "enUS"}) do
-        local cache = GSESpellCache[locale]
+        local cache = GSE.GSESpellCache[locale]
         if type(cache) == "table" and not GSE.isEmpty(cache[spellName]) then
             return cache[spellName]
         end
     end
-    for locale, cache in pairs(GSESpellCache) do
+    for locale, cache in pairs(GSE.GSESpellCache) do
         if locale ~= GetLocale() and locale ~= "enUS" and type(cache) == "table" then
             if not GSE.isEmpty(cache[spellName]) then
                 return cache[spellName]
@@ -977,14 +977,14 @@ function GSE.GetSpellId(spellstring, mode, absolute)
     if type(spellstring) ~= "string" and type(spellstring) ~= "number" then
         return nil
     end
-    if GSE.isEmpty(GSESpellCache) then
-        GSESpellCache = {
+    if GSE.isEmpty(GSE.GSESpellCache) then
+        GSE.GSESpellCache = {
             ["enUS"] = {}
         }
     end
 
-    if GSE.isEmpty(GSESpellCache[GetLocale()]) then
-        GSESpellCache[GetLocale()] = {}
+    if GSE.isEmpty(GSE.GSESpellCache[GetLocale()]) then
+        GSE.GSESpellCache[GetLocale()] = {}
     end
     -- Ranks: an ID the block marks as ranked, or a name typed with its rank.
     -- Both are handled apart because the rank must survive the round trip,
@@ -1054,10 +1054,10 @@ function GSE.GetSpellId(spellstring, mode, absolute)
     end
     if not GSE.isEmpty(returnval) then
         if mode == Statics.TranslatorMode.ID and tonumber(spellstring) == nil then
-            local existingCache = GSESpellCache[GetLocale()][spellstring]
+            local existingCache = GSE.GSESpellCache[GetLocale()][spellstring]
             if canCacheSpellLookup(spellstring, returnval, rawSpellId) then
                 if GSE.isEmpty(existingCache) == true or existingCache ~= returnval then
-                    GSESpellCache[GetLocale()][spellstring] = returnval
+                    GSE.GSESpellCache[GetLocale()][spellstring] = returnval
                 end
             elseif not GSE.isEmpty(existingCache) then
                 returnval = existingCache

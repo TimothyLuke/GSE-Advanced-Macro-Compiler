@@ -108,7 +108,7 @@ end
 
 local function check()
     pending = false
-    local on = GSEOptions.actionBarReportKeyChanges ~= false
+    local on = GSE.GSEOptions.actionBarReportKeyChanges ~= false
     local now = {}
     for name, sequence in pairs(GSE.ButtonOverrides or {}) do
         local button = _G[name]

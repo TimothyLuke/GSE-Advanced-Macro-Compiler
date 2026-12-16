@@ -102,22 +102,8 @@ globals = {
     -- end LAB
     -- Saved Variables
     "GSEStorage",
-    "GSEOptions",
     "GSELibrary",
-    "GSELegacyLibraryBackup",
-    "GSEStore",
-    "GSESequences",
-    "GSESupportReports",
-    "GSEDeltas",
-    "GSERepackQueue",
     "GSE_GUI",
-    "GSE_C",
-    "GSESpellCache",
-    "GSEVariables",
-    "GSEMacros",
-    "GSEPlatformIDs",
-    "GSEVariablePlatformIDs",
-    "GSEMacroPlatformIDs",
     "UnitFullName",
     -- Internal globals (cross-file)
     "GSE_Ed25519Verify",
@@ -125,13 +111,8 @@ globals = {
     "GSECompanionBridgeDB",
     -- Submodule init entry points (called by main GSE on ADDON_LOADED; each
     -- submodule's Bootstrap.lua defines its own _Initialize global)
-    "GSE_Utils_Initialize",
-    "GSE_Options_Initialize",
     "GSE_GUI_Initialize",
-    "GSE_LDB_Initialize",
     "GSE_QoL_Initialize",
-    "GSE_Actionbar_Initialize",
-    "GSE_Help_Initialize",
     -- GSE
     "GSE2",
     "GSEGUI",

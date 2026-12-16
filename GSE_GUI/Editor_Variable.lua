@@ -335,9 +335,9 @@ local function showVariable(editframe, name, container)
     deleteRowButton:SetCallback(
         "OnClick",
         function()
-            -- Canonical helper clears GSEVariables, GSE.V cache, and the
+            -- Canonical helper clears GSE.GSEVariables, GSE.V cache, and the
             -- Companion PlatformID sidecar. Previously inlined
-            -- `GSEVariables[k] = nil` left orphans the next sync had to
+            -- `GSE.GSEVariables[k] = nil` left orphans the next sync had to
             -- scrub.
             GSE.DeleteVariable(draft.storedKey or name)
             editframe.variableDraft = nil

@@ -1,8 +1,9 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
+-- GSE's Actionbar module: started by GSE.StartModule (API/Modules.lua), its
+-- files' setup queued on ns.deferred and run in TOC order.
+local ns = GSE.Module("Actionbar")
 
 local function setup()
-local GSE = ns.GSE
 local L = GSE.L
 
 -- ── GSE's keybinds onto the bar ─────────────────────────────────────────────
@@ -16,7 +17,7 @@ local L = GSE.L
 --
 -- left where they are: with the bar on GSE does not bind them, and with it
 -- off again they work as before where WoW still allows them. A key keeps the
--- button it was given on any character (GSEOptions.ActionBar.KeyButtons), so
+-- button it was given on any character (GSE.GSEOptions.ActionBar.KeyButtons), so
 -- a class's characters, which share their keybinds, share their buttons too.
 
 -- Every keybind the character has: { spec, loadout (nil for the spec's own),
@@ -63,19 +64,19 @@ local function buttonFor(key, taken, keyButtons)
 end
 
 function ns.KeybindsMigrated()
-    local updates = type(GSE_C) == "table" and GSE_C.Updates
+    local updates = type(GSE.GSE_C) == "table" and GSE.GSE_C.Updates
     if type(updates) ~= "table" or not updates.actionBarKeys then return false end
     return not GSE.BindsBySpecialisation() or updates.actionBarKeysBySpec == true
 end
 
 --- Move this character's keybinds onto the bar. Returns false while it has
 function ns.MigrateKeybinds()
-    if type(GSE_C) ~= "table" then return true end
-    GSE_C.Updates = GSE_C.Updates or {}
+    if type(GSE.GSE_C) ~= "table" then return true end
+    GSE.GSE_C.Updates = GSE.GSE_C.Updates or {}
     if ns.KeybindsMigrated() then return true end
     if InCombatLockdown() then return false end
     local bySpec = GSE.BindsBySpecialisation()
-    if bySpec and not (type(GSEOptions.Updates) == "table" and GSEOptions.Updates.profileSpecIndex) then
+    if bySpec and not (type(GSE.GSEOptions.Updates) == "table" and GSE.GSEOptions.Updates.profileSpecIndex) then
         return false
     end
     -- The keybinds are read from the shared profiles.
@@ -120,8 +121,8 @@ function ns.MigrateKeybinds()
         local current = GetCurrentBindingSet and GetCurrentBindingSet()
         SaveBindings(current or 2)
     end
-    GSE_C.Updates.actionBarKeys = true
-    if bySpec then GSE_C.Updates.actionBarKeysBySpec = true end
+    GSE.GSE_C.Updates.actionBarKeys = true
+    if bySpec then GSE.GSE_C.Updates.actionBarKeysBySpec = true end
 
     if moved > 0 then
         GSE.Print(string.format(L["Moved %d GSE keybinds onto the GSE Action Bar. Their keys are set in WoW's Key Bindings, under GSE."], moved))

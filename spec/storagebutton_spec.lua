@@ -138,7 +138,7 @@ describe("GSE3 button build", function()
     _G.TESTBUTTON = nil
     _G.OTHERBUTTON = nil
     GSE.SequencesExec = {}
-    GSEOptions.ShiftPause, GSEOptions.AltPause, GSEOptions.CtrlPause = false, false, false
+    GSE.GSEOptions.ShiftPause, GSE.GSEOptions.AltPause, GSE.GSEOptions.CtrlPause = false, false, false
   end)
 
   after_each(function()
@@ -236,6 +236,35 @@ describe("GSE3 button build", function()
       assert.equals(200, steps[1].spell)
     end)
 
+    it("starts over when the new list no longer has the step it was on", function()
+      -- The click handler reads spelllist[iteration][step]; a step past the end
+      -- of a shorter list is nil there and every press would error.
+      local f = build({spellStep(100), spellStep(200), spellStep(300)})
+      f:SetAttribute("step", 3)
+      build({spellStep(100)})
+      assert.equals(1, f.attrs.step)
+      assert.equals(1, f.attrs.iteration)
+    end)
+
+    it("starts over when the new list no longer has the iteration it was on", function()
+      local long, short = {}, {}
+      for i = 1, 600 do long[i] = spellStep(i) end
+      for i = 1, 300 do short[i] = spellStep(i) end
+      local f = build(long)
+      f:SetAttribute("iteration", 3)
+      f:SetAttribute("step", 10)
+      build(short)
+      assert.equals(1, f.attrs.step)
+      assert.equals(1, f.attrs.iteration)
+    end)
+
+    it("keeps its place when the new list still has that step", function()
+      local f = build({spellStep(100), spellStep(200), spellStep(300)})
+      f:SetAttribute("step", 2)
+      build({spellStep(100), spellStep(200)})
+      assert.equals(2, f.attrs.step)
+    end)
+
     it("does not wrap OnClick a second time", function()
       -- Wrapping again would stack handlers and advance the step twice.
       local f = build({spellStep(100)})
@@ -248,7 +277,7 @@ describe("GSE3 button build", function()
       -- option change reaches the button is a rebuild re-stamping them.
       local f = build({spellStep(100)})
       assert.is_false(f.attrs.shiftpause)
-      GSEOptions.ShiftPause, GSEOptions.AltPause, GSEOptions.CtrlPause = true, true, true
+      GSE.GSEOptions.ShiftPause, GSE.GSEOptions.AltPause, GSE.GSEOptions.CtrlPause = true, true, true
       build({spellStep(100)})
       assert.is_true(f.attrs.shiftpause)
       assert.is_true(f.attrs.altpause)
@@ -256,9 +285,9 @@ describe("GSE3 button build", function()
     end)
 
     it("coerces the pause options to booleans, not whatever the option held", function()
-      GSEOptions.ShiftPause = "yes"
+      GSE.GSEOptions.ShiftPause = "yes"
       assert.is_true(build({spellStep(100)}).attrs.shiftpause)
-      GSEOptions.ShiftPause = nil
+      GSE.GSEOptions.ShiftPause = nil
       _G.TESTBUTTON = nil
       assert.is_false(build({spellStep(100)}).attrs.shiftpause)
     end)
@@ -529,7 +558,7 @@ describe("GSE3 button build", function()
       for _, k in ipairs(STUBBED) do saved[k] = GSE[k] end
       saved.GetActionInfo, saved.strsplittable, saved.split =
         _G.GetActionInfo, _G.strsplittable, string.split
-      saved.label = GSEOptions.showActionBarLabel
+      saved.label = GSE.GSEOptions.showActionBarLabel
       GSE.SequenceName = function(id) return id == ID and LABEL or nil end
       GSE.GetSpellInfo = function() return {iconID = 4242, name = "Kill Command"} end
       GSE.SendMessage = function(_, msg, payload) messages[msg] = payload end
@@ -544,14 +573,14 @@ describe("GSE3 button build", function()
         return out
       end
       string.split = function(sep, s) return s:match("^([^" .. sep .. "]*)" .. sep .. "(.*)$") end
-      GSEOptions.showActionBarLabel = true
+      GSE.GSEOptions.showActionBarLabel = true
     end)
 
     after_each(function()
       for _, k in ipairs(STUBBED) do GSE[k] = saved[k] end
       _G.GetActionInfo, _G.strsplittable, string.split =
         saved.GetActionInfo, saved.strsplittable, saved.split
-      GSEOptions.showActionBarLabel = saved.label
+      GSE.GSEOptions.showActionBarLabel = saved.label
       _G.GSETestOverride1 = nil
     end)
 
@@ -569,7 +598,7 @@ describe("GSE3 button build", function()
     end)
 
     it("blanks the override label when Action Bar Label is off", function()
-      GSEOptions.showActionBarLabel = false
+      GSE.GSEOptions.showActionBarLabel = false
       click()
       assert.equals("", labelText)
     end)
@@ -589,40 +618,40 @@ describe("GSE3 button build", function()
     -- option, or Off does nothing for anyone who has the global option on.
     local savedChar, savedGlobal
     before_each(function()
-      savedChar, savedGlobal = GSE_C, GSEOptions.resetOOC
-      GSE_C = {}
+      savedChar, savedGlobal = GSE.GSE_C, GSE.GSEOptions.resetOOC
+      GSE.GSE_C = {}
     end)
     after_each(function()
-      GSE_C, GSEOptions.resetOOC = savedChar, savedGlobal
+      GSE.GSE_C, GSE.GSEOptions.resetOOC = savedChar, savedGlobal
     end)
 
     local function version(combat) return {InbuiltVariables = {Combat = combat}} end
 
     it("Off never resets, even with the global option on", function()
-      GSEOptions.resetOOC = true
+      GSE.GSEOptions.resetOOC = true
       assert.is_false(GSE.ResetsOutOfCombat(version(false)))
     end)
 
     it("On resets, even with the global option off", function()
-      GSEOptions.resetOOC = false
+      GSE.GSEOptions.resetOOC = false
       assert.is_true(GSE.ResetsOutOfCombat(version(true)))
     end)
 
     it("Default follows the global option", function()
-      GSEOptions.resetOOC = true
+      GSE.GSEOptions.resetOOC = true
       assert.is_true(GSE.ResetsOutOfCombat(version(nil)))
-      GSEOptions.resetOOC = false
+      GSE.GSEOptions.resetOOC = false
       assert.is_false(GSE.ResetsOutOfCombat(version(nil)))
     end)
 
     it("Default follows the character's option over the global one", function()
-      GSEOptions.resetOOC = true
-      GSE_C.resetOOC = false
+      GSE.GSEOptions.resetOOC = true
+      GSE.GSE_C.resetOOC = false
       assert.is_false(GSE.ResetsOutOfCombat(version(nil)))
     end)
 
     it("a version with no settings at all follows the global option", function()
-      GSEOptions.resetOOC = true
+      GSE.GSEOptions.resetOOC = true
       assert.is_true(GSE.ResetsOutOfCombat({}))
     end)
 
@@ -644,6 +673,16 @@ describe("GSE3 button build", function()
       assert.is_nil(_G.TESTBUTTON)
       assert.equals(1, #printed)
       assert.is_truthy(printed[1]:find("Macro missing for TESTBUTTON", 1, true))
+    end)
+
+    it("says a sequence with no steps has no content, rather than calling it broken (#2327)", function()
+      GSE.CreateGSE3Button({}, "TESTBUTTON", false, "TEST-EMPTY-IF")
+      assert.equals(0, #frames)
+      assert.is_nil(_G.TESTBUTTON)
+      assert.is_nil(GSE.SequencesExec.TESTBUTTON)
+      assert.equals(1, #printed)
+      assert.is_truthy(printed[1]:find("TEST-EMPTY-IF has no content", 1, true))
+      assert.is_falsy(printed[1]:find("unable to be programmed", 1, true))
     end)
 
     it("reports a broken macro instead of erroring out of the caller", function()

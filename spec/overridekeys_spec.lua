@@ -33,7 +33,6 @@ describe("Keys of the buttons a sequence is on", function()
         SetScript = function(self, _, fn) self.onEvent = fn; events.frame = self end,
       }
     end
-    _G.GSEOptions = {}
     _G.BINDING_NAME_ACTIONBUTTON3 = "Action Button 3"
     _G.BINDING_NAME_JUMP = "Jump"
     local function frame(name, fields)
@@ -53,6 +52,7 @@ describe("Keys of the buttons a sequence is on", function()
       Print = function(text) printed[#printed + 1] = text end,
       SequenceName = function(id) return ({ seqA = "Fire Opener", seqB = "AoE" })[id] end,
       ButtonOverrides = {},
+      GSEOptions = {},
     }
     assert(loadfile("GSE/API/OverrideKeys.lua"))("GSE", GSE)
     return function()
@@ -136,11 +136,11 @@ describe("Keys of the buttons a sequence is on", function()
 
   it("says nothing with the switch off, and starts again from the keys then", function()
     start()
-    GSEOptions.actionBarReportKeyChanges = false
+    GSE.GSEOptions.actionBarReportKeyChanges = false
     bindings["3"] = nil
     bindingsChanged()
     assert.are.equal(0, #printed)
-    GSEOptions.actionBarReportKeyChanges = nil
+    GSE.GSEOptions.actionBarReportKeyChanges = nil
     bindingsChanged()
     assert.are.equal(0, #printed)
   end)

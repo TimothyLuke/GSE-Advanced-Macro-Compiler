@@ -1,8 +1,5 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
 
-local function setup()
-local GSE = ns.GSE
 local Statics = GSE.Static
 local L = GSE.L
 
@@ -44,7 +41,7 @@ local LibSharedMedia = LibStub("LibSharedMedia-3.0")
 
 local icon = LibStub("LibDBIcon-1.0")
 local dataObjectName = L["GSE"] .. " " .. L["Gnome Sequencer Enhanced"]
-icon:Register(dataObjectName, dataobj, GSEOptions.showMiniMap)
+icon:Register(dataObjectName, dataobj, GSE.GSEOptions.showMiniMap)
 
 local LibDBCompartment = LibStub:GetLibrary("LibDBCompartment-1.0")
 LibDBCompartment:Register(L["GSE"], dataobj)
@@ -63,15 +60,15 @@ local function CheckOOCQueueStatus()
   local output
   if GSE.OOCQueuePaused then
     -- "Paused" only when the user has explicitly toggled the queue off.
-    output = GSEOptions.UNKNOWN .. L["Paused"] .. Statics.StringReset
+    output = GSE.GSEOptions.UNKNOWN .. L["Paused"] .. Statics.StringReset
   elseif InCombatLockdown() then
-    output = GSEOptions.TitleColour .. L["Paused - In Combat"] .. Statics.StringReset
+    output = GSE.GSEOptions.TitleColour .. L["Paused - In Combat"] .. Statics.StringReset
   elseif GSE.OOCQueue and #GSE.OOCQueue > 0 then
     -- Items waiting/processing out of combat.
-    output = GSEOptions.CommandColour .. L["Running"] .. Statics.StringReset
+    output = GSE.GSEOptions.CommandColour .. L["Running"] .. Statics.StringReset
   else
     -- Enabled but nothing queued.
-    output = GSEOptions.UNKNOWN .. L["Idle"] .. Statics.StringReset
+    output = GSE.GSEOptions.UNKNOWN .. L["Idle"] .. Statics.StringReset
   end
   return output
 end
@@ -174,7 +171,7 @@ function dataobj:OnEnter()
   x:SetJustifyH("CENTER")
 
   -- If in party, add other users and their versions
-  if not GSE.isEmpty(GSE.UnsavedOptions["PartyUsers"]) and GSEOptions.showGSEUsers then
+  if not GSE.isEmpty(GSE.UnsavedOptions["PartyUsers"]) and GSE.GSEOptions.showGSEUsers then
     tooltip:AddSeparator()
     y = tooltip:AddHeadingRow()
     x = y:GetCell(1)
@@ -200,7 +197,7 @@ function dataobj:OnEnter()
   x:SetJustifyH("CENTER")
 
   -- Show GSE OOCQueue Information
-  if GSEOptions.showGSEoocqueue then
+  if GSE.GSEOptions.showGSEoocqueue then
     tooltip:AddSeparator()
     local OOCLine = tooltip:AddRow()
     local OOCx = OOCLine:GetCell(1)
@@ -324,7 +321,7 @@ function GSE.MiniMapControl(show)
   end
 end
 
--- GSE.MiniMapControl(GSEOptions.showMiniMap.hide)
+-- GSE.MiniMapControl(GSE.GSEOptions.showMiniMap.hide)
 
 local GCDLDB =
   ldb:NewDataObject(
@@ -341,5 +338,3 @@ local GCDLDB =
 GSE.GCDLDB = GCDLDB
 
 GSE.LDB = true
-end
-table.insert(ns.deferred, setup)

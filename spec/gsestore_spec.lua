@@ -1,4 +1,4 @@
--- GSEStore: migration from the old SavedVariables, and the reconcile that
+-- GSE.GSEStore: migration from the old SavedVariables, and the reconcile that
 -- writes this session's working views back at logout.
 --
 -- This is the code that decides what survives a save. Every test here is a
@@ -45,9 +45,9 @@ describe("GSEStore", function()
 
   -- Load a fresh store from the given legacy globals (a first run of the build).
   local function firstRun(legacy)
-    _G.GSEStore = nil
-    for _, g in ipairs(LEGACY) do _G[g] = nil end
-    for g, v in pairs(legacy or {}) do _G[g] = v end
+    GSE.GSEStore = nil
+    for _, g in ipairs(LEGACY) do GSE[g] = nil end
+    for g, v in pairs(legacy or {}) do GSE[g] = v end
     GSE.LoadStore()
   end
 
@@ -58,7 +58,7 @@ describe("GSEStore", function()
   end
 
   local function envs(kind, classid)
-    return (GSEStore[kind] or {})[classid] or {}
+    return (GSE.GSEStore[kind] or {})[classid] or {}
   end
 
   local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
@@ -71,14 +71,14 @@ describe("GSEStore", function()
 
   -- The macro ids a character holds, and where a macro is filed.
   local function held(charKey)
-    local rec = (GSEStore.character or {})[charKey]
+    local rec = (GSE.GSEStore.character or {})[charKey]
     return rec and rec.Macros or {}
   end
   local function classOf(id)
-    for classid, e in pairs(GSEStore.macro) do if e[id] then return classid end end
+    for classid, e in pairs(GSE.GSEStore.macro) do if e[id] then return classid end end
   end
   local function macroNamed(name)
-    for _, e in pairs(GSEStore.macro) do
+    for _, e in pairs(GSE.GSEStore.macro) do
       for id, env in pairs(e) do if env.Name == name then return id, env end end
     end
   end
@@ -123,7 +123,7 @@ describe("GSEStore", function()
       local expected = env.Name == "SheHulks ARMS AIO" and SEQ_TWO or SEQ_ONE
       assert.equals(expected, env.Body, "the survivor's body was not overwritten by the other's")
       local other = env.Name == "SheHulks ARMS AIO" and "SheHulks_ARMS_-_1_Button" or "SheHulks ARMS AIO"
-      assert.equals("pidDup0000000000000000aa", GSEStore.mergedNames[1][other],
+      assert.equals("pidDup0000000000000000aa", GSE.GSEStore.mergedNames[1][other],
         "the other name is recorded against it")
     end)
 
@@ -131,15 +131,15 @@ describe("GSEStore", function()
       firstRun({ GSESequences = { [1] = { ["SheHulks_ARMS_-_1_Button"] = SEQ_ONE,
                                           ["SheHulks ARMS AIO"] = SEQ_TWO } } })
       loginAs("Player-1-00000001", 1)
-      local survivor = GSEStore.sequence[1]["pidDup0000000000000000aa"].Name
+      local survivor = GSE.GSEStore.sequence[1]["pidDup0000000000000000aa"].Name
       local merged = survivor == "SheHulks ARMS AIO" and "SheHulks_ARMS_-_1_Button" or "SheHulks ARMS AIO"
-      _G.GSE_C = { KeyBindings = { ["71"] = { ["F1"] = merged, ["F2"] = survivor, ["F3"] = "Nothing" } } }
+      GSE.GSE_C = { KeyBindings = { ["71"] = { ["F1"] = merged, ["F2"] = survivor, ["F3"] = "Nothing" } } }
       GSE.UpdateCharacterSequenceRefs()
-      local b = GSE_C.KeyBindings["71"]
+      local b = GSE.GSE_C.KeyBindings["71"]
       assert.equals("pidDup0000000000000000aa", b["F1"], "the merged name binds the survivor")
       assert.equals("pidDup0000000000000000aa", b["F2"])
       assert.equals("Nothing", b["F3"], "a name that never existed is left alone")
-      _G.GSE_C = nil
+      GSE.GSE_C = nil
     end)
 
     it("gives an unsynced sequence a local id", function()
@@ -161,7 +161,7 @@ describe("GSEStore", function()
 
     it("clears the old SavedVariables once they are moved", function()
       firstRun({ GSESequences = { [2] = { Alpha = SEQ_A } }, GSEVariables = { V = "x" } })
-      for _, g in ipairs(LEGACY) do assert.is_nil(_G[g], g .. " still set") end
+      for _, g in ipairs(LEGACY) do assert.is_nil(GSE[g], g .. " still set") end
     end)
 
     it("hands variables and macros to the rest of the Mod in their old shapes", function()
@@ -179,26 +179,26 @@ describe("GSEStore", function()
     end)
 
     -- Once this build has run, the old tables are cleared at every logout, so
-    -- finding one beside GSEStore means something wrote it while WoW was
+    -- finding one beside GSE.GSEStore means something wrote it while WoW was
     -- closed (the Companion). That is the newer intent, and it must win.
     it("applies an old table written while WoW was closed over the store", function()
-      _G.GSEStore = { v = 1, sequence = { [2] = { pidA000000000000000000aa =
+      GSE.GSEStore = { v = 1, sequence = { [2] = { pidA000000000000000000aa =
         { Name = "Alpha", Body = "STALE", PlatformID = "pidA000000000000000000aa" } } },
         variable = {}, macro = {} }
-      for _, g in ipairs(LEGACY) do _G[g] = nil end
-      _G.GSESequences = { [2] = { Alpha = SEQ_A } }
+      for _, g in ipairs(LEGACY) do GSE[g] = nil end
+      GSE.GSESequences = { [2] = { Alpha = SEQ_A } }
       GSE.LoadStore()
       assert.equals(1, count(envs("sequence", 2)), "updated in place, not duplicated")
       assert.equals(SEQ_A, envs("sequence", 2)["pidA000000000000000000aa"].Body)
     end)
 
     it("replaces one character's macro from an external write, leaving others", function()
-      _G.GSEStore = { v = 1, sequence = {}, variable = {},
+      GSE.GSEStore = { v = 1, sequence = {}, variable = {},
         macro = { [0] = { m1 = { Name = "Burst", Scope = "character", Body = { text = "/cast X" } } } },
         character = { ["Player-1-AAA"] = { Macros = { m1 = 121 } },
                       ["Player-1-BBB"] = { Macros = { m1 = 125 } } } }
-      for _, g in ipairs(LEGACY) do _G[g] = nil end
-      _G.GSEMacros = { ["Player-1-AAA"] = { Burst = { text = "/cast Z", value = 121 } } }
+      for _, g in ipairs(LEGACY) do GSE[g] = nil end
+      GSE.GSEMacros = { ["Player-1-AAA"] = { Burst = { text = "/cast Z", value = 121 } } }
       GSE.LoadStore()
       assert.equals(2, count(envs("macro", 0)))
       assert.equals("/cast Z", GSE.Store("macro")["Player-1-AAA"].Burst.text)
@@ -234,7 +234,7 @@ describe("GSEStore", function()
   -- ── scope of variables and macros ───────────────────────────────────────────
   describe("scope", function()
     local function classOf(kind, name)
-      for classid, envs in pairs(GSEStore[kind]) do
+      for classid, envs in pairs(GSE.GSEStore[kind]) do
         for _, env in pairs(envs) do if env.Name == name then return classid end end
       end
     end
@@ -266,7 +266,7 @@ describe("GSEStore", function()
 
     it("lets the current class's variable win over a global one of the same name", function()
       asWarrior()
-      _G.GSEStore = { v = 1, sequence = {}, macro = {}, variable = {
+      GSE.GSEStore = { v = 1, sequence = {}, macro = {}, variable = {
         [0] = { ["local-g"] = { Name = "Dup", Body = "VAR||global" } },
         [1] = { ["local-w"] = { Name = "Dup", Body = "VAR|1|warrior" } },
       } }
@@ -384,11 +384,11 @@ describe("GSEStore", function()
 
     it("drops the GSES<n> handles an earlier build kept", function()
       firstRun({ GSESequences = { [2] = { Alpha = SEQ_A } } })
-      GSEStore.button = { pidA000000000000000000aa = "GSES1" }
-      GSEStore.nextButton = 1
+      GSE.GSEStore.button = { pidA000000000000000000aa = "GSES1" }
+      GSE.GSEStore.nextButton = 1
       reload()
-      assert.is_nil(GSEStore.button)
-      assert.is_nil(GSEStore.nextButton)
+      assert.is_nil(GSE.GSEStore.button)
+      assert.is_nil(GSE.GSEStore.nextButton)
       assert.is_nil(GSE.StoredSequenceId("GSES1"))
     end)
 
@@ -408,7 +408,7 @@ describe("GSEStore", function()
       GSE.SequenceEnvelope(id).PlatformID = "newpid000000000000000001"
       reload()                                       -- Gamma moved; id is now an alias
       _G.UnitClass = function() return "Warrior", "WARRIOR", 2 end
-      _G.GSE_C = {
+      GSE.GSE_C = {
         KeyBindings = { ["1"] = { F = "Alpha", G = id, H = "NoSuchThing",
                                   LoadOuts = { ["7"] = { J = "Alpha" } } } },
         ActionBarBinds = {
@@ -417,13 +417,13 @@ describe("GSEStore", function()
         },
       }
       GSE.UpdateCharacterSequenceRefs()
-      local kb = GSE_C.KeyBindings["1"]
+      local kb = GSE.GSE_C.KeyBindings["1"]
       assert.equals("pidA000000000000000000aa", kb.F, "a name becomes the id")
       assert.equals("newpid000000000000000001", kb.G, "an old id follows its alias")
       assert.equals("NoSuchThing", kb.H, "a reference to nothing is left alone")
       assert.equals("pidA000000000000000000aa", kb.LoadOuts["7"].J)
-      assert.equals("newpid000000000000000001", GSE_C.ActionBarBinds.Specialisations["1"].ActionButton1.Sequence)
-      assert.equals("newpid000000000000000001", GSE_C.ActionBarBinds.LoadOuts["1"]["7"].ActionButton2.Sequence)
+      assert.equals("newpid000000000000000001", GSE.GSE_C.ActionBarBinds.Specialisations["1"].ActionButton1.Sequence)
+      assert.equals("newpid000000000000000001", GSE.GSE_C.ActionBarBinds.LoadOuts["1"]["7"].ActionButton2.Sequence)
     end)
 
     it("drops a deleted sequence", function()
@@ -470,11 +470,11 @@ describe("GSEStore", function()
     -- Two records with one name cannot both appear in a name-keyed view. The
     -- one that could not be shown must not be read as deleted.
     it("never deletes a record the view could not show", function()
-      _G.GSEStore = { v = 1, variable = { [0] = {
+      GSE.GSEStore = { v = 1, variable = { [0] = {
         a = { Name = "Dup", Body = "one" },
         b = { Name = "Dup", Body = "two" },
       } }, sequence = {}, macro = {} }
-      for _, g in ipairs(LEGACY) do _G[g] = nil end
+      for _, g in ipairs(LEGACY) do GSE[g] = nil end
       GSE.LoadStore()
       reload()
       assert.equals(2, count(envs("variable", 0)))
@@ -501,7 +501,7 @@ describe("GSEStore", function()
       reload()
       local e = envs("macro", 0)
       assert.equals(1, count(e))
-      assert.is_nil(GSEStore.character["Player-1-AAA"], "a character left holding nothing has no record")
+      assert.is_nil(GSE.GSEStore.character["Player-1-AAA"], "a character left holding nothing has no record")
       assert.equals(125, held("Player-1-BBB")[onlyId(e)])
       GSE.Store("macro")["Player-1-BBB"].Burst = nil
       reload()
@@ -515,7 +515,7 @@ describe("GSEStore", function()
       reload()
       local id = onlyId(envs("macro", 0))
       assert.equals(121, held("Player-4618-00936B90")[id])
-      assert.is_nil(GSEStore.character["Bob-Geldoff"], "the legacy-keyed record is gone")
+      assert.is_nil(GSE.GSEStore.character["Bob-Geldoff"], "the legacy-keyed record is gone")
       assert.equals(1, count(envs("macro", 0)))
     end)
 
@@ -526,7 +526,7 @@ describe("GSEStore", function()
       reload()
       local id = macroNamed("Vanish")
       assert.equals(4, classOf(id))
-      assert.equals(4, GSEStore.character["Player-1-AAA"].ClassID, "the class is learned at login")
+      assert.equals(4, GSE.GSEStore.character["Player-1-AAA"].ClassID, "the class is learned at login")
     end)
 
     it("moves a macro global once a character of another class holds it too", function()
@@ -639,9 +639,9 @@ describe("GSEStore", function()
 
     it("does not let a recreated old SavedVariable be written beside the store", function()
       firstRun({})
-      _G.GSESequences = { [1] = {} }
+      GSE.GSESequences = { [1] = {} }
       GSE.ReconcileStore()
-      assert.is_nil(_G.GSESequences)
+      assert.is_nil(GSE.GSESequences)
     end)
   end)
 

@@ -228,7 +228,7 @@ local function legacyCharacterKeys()
 end
 GSE.LegacyCharacterKeys = legacyCharacterKeys
 
---- The key of this character's macro bucket in GSEMacros.
+--- The key of this character's macro bucket in GSE.GSEMacros.
 --
 -- On first use after login, any bucket an older build filed under one of the
 -- legacy keys is folded into the GUID-keyed one (entries already under the
@@ -289,57 +289,49 @@ end
 --- player turns it on, or GSE does to move keybinds (Events.lua), and off
 --- whatever the setting where the module is not there (GSE.ActionBarInstalled).
 function GSE.ActionBarEnabled()
-    return type(GSEOptions) == "table" and GSEOptions.ActionBarEnabled == true and GSE.ActionBarInstalled()
+    return type(GSE.GSEOptions) == "table" and GSE.GSEOptions.ActionBarEnabled == true and GSE.ActionBarInstalled()
 end
 
---- Is the GSE Action Bar (GSE_Actionbar) on and running? WoW cannot unload an
---- addon, so one turned off this session stays loaded with its buttons
---- disarmed until the next login, when GSE does not load it.
+--- Is the GSE Action Bar (GSE/Actionbar) on and running? Its secure buttons
+--- cannot be taken away again, so one turned off this session stays started
+--- with its buttons disarmed until the next login, when GSE does not start it.
 function GSE.ActionBarActive()
-    return GSE.ActionBarEnabled() and C_AddOns.IsAddOnLoaded(Statics.ActionBarAddOn) == true
+    return GSE.ActionBarEnabled() and GSE.ModuleStarted(Statics.ActionBarModule)
 end
 
---- Is the GSE Action Bar module there to load: installed, and not turned off
---- for this character in WoW's AddOns list? Where it is not, GSE shows and
---- does nothing of it.
+--- Is the GSE Action Bar module part of this install? Where it is not, GSE
+--- shows and does nothing of it.
 function GSE.ActionBarInstalled()
-    local name = Statics.ActionBarAddOn
-    if C_AddOns.DoesAddOnExist then
-        if not C_AddOns.DoesAddOnExist(name) then return false end
-    else
-        local _, _, _, _, reason = C_AddOns.GetAddOnInfo(name)
-        if reason == "MISSING" then return false end
-    end
-    return C_AddOns.GetAddOnEnableState(name, UnitName("player")) ~= 0
+    return GSE.HasModule(Statics.ActionBarModule)
 end
 
 --- Turn the GSE Action Bar on or off, for the whole account, at once: on loads
 --- it, off disarms its buttons and hides it (GSE.StartActionBar, Events.lua).
 function GSE.SetActionBarEnabled(enabled)
-    GSEOptions.ActionBarEnabled = enabled and true or false
+    GSE.GSEOptions.ActionBarEnabled = enabled and true or false
     GSE.StartActionBar()
 end
 
 --- Obtain the Click Rate from GSE Options or from the characters internal options
 function GSE.GetClickRate()
-    local clickRate = GSEOptions.msClickRate and GSEOptions.msClickRate or 250
-    if GSE.isEmpty(GSE_C) then
-        GSE_C = {}
+    local clickRate = GSE.GSEOptions.msClickRate and GSE.GSEOptions.msClickRate or 250
+    if GSE.isEmpty(GSE.GSE_C) then
+        GSE.GSE_C = {}
     end
-    if not GSE.isEmpty(GSE_C.msClickRate) then
-        clickRate = GSE_C.msClickRate
+    if not GSE.isEmpty(GSE.GSE_C.msClickRate) then
+        clickRate = GSE.GSE_C.msClickRate
     end
     return clickRate
 end
 
 function GSE.GetResetOOC()
-    if GSE.isEmpty(GSE_C) then
-        GSE_C = {}
+    if GSE.isEmpty(GSE.GSE_C) then
+        GSE.GSE_C = {}
     end
-    if GSE_C.resetOOC ~= nil then
-        return GSE_C.resetOOC
+    if GSE.GSE_C.resetOOC ~= nil then
+        return GSE.GSE_C.resetOOC
     end
-    return GSEOptions.resetOOC
+    return GSE.GSEOptions.resetOOC
 end
 
 --- Key identifying the current talent loadout for keybinding and action bar

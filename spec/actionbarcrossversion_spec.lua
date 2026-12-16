@@ -909,7 +909,7 @@ describe("Stance bars on every client and bar addon", function()
     end)
 
     it("is left out of the menu, which offers only the states that have a name", function()
-      local menu = readSource("GSE_Utils/Utils.lua")
+      local menu = readSource("GSE/Utils/Utils.lua")
       assert.truthy(menu:find('if k == "Default" or states[k] ~= k then named[#named + 1] = k end', 1, true))
       assert.truthy(menu:find("if #named < 2 then states, stateOrder = nil, nil else stateOrder = named end", 1, true))
       -- The spell test is the one a sequence's known: conditions use.

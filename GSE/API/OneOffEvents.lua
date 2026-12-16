@@ -3,16 +3,16 @@ local Statics = GSE.Static
 
 local L = GSE.L
 
-if not GSE_C then
-    GSE_C = {}
+if not GSE.GSE_C then
+    GSE.GSE_C = {}
 end
-if not GSE_C.Updates then
-    GSE_C.Updates = {}
+if not GSE.GSE_C.Updates then
+    GSE.GSE_C.Updates = {}
 end
 
 function GSE.PerformOneOffEvents()
-    if GSE.isEmpty(GSEOptions.Updates) then
-        GSEOptions.Updates = {}
+    if GSE.isEmpty(GSE.GSEOptions.Updates) then
+        GSE.GSEOptions.Updates = {}
     end
     -- A dual-spec client's profiles are kept by spec group, 1 for Primary and
     -- 2 for Secondary (#2225); they were kept by the class, and on WoW Forever
@@ -20,97 +20,97 @@ function GSE.PerformOneOffEvents()
     -- behind. Every class's are moved here, once for the account -- the
     -- profiles are shared by every character -- before anything below reads a
     -- setting a profile carries.
-    if GSE.isEmpty(GSEOptions.Updates["profileSpecGroups"]) then
+    if GSE.isEmpty(GSE.GSEOptions.Updates["profileSpecGroups"]) then
         GSE.MoveProfilesToSpecGroups()
-        GSEOptions.Updates["profileSpecGroups"] = true
+        GSE.GSEOptions.Updates["profileSpecGroups"] = true
     end
-    if GSE.isEmpty(GSEOptions.Updates["profileSpecIndex"]) and GSE.MoveProfilesToSpecIndex() then
-        GSEOptions.Updates["profileSpecIndex"] = true
-    end
-
-    if GSE.isEmpty(GSEOptions.msClickRate) then
-        GSEOptions.msClickRate = 250
+    if GSE.isEmpty(GSE.GSEOptions.Updates["profileSpecIndex"]) and GSE.MoveProfilesToSpecIndex() then
+        GSE.GSEOptions.Updates["profileSpecIndex"] = true
     end
 
-    if GSE.isEmpty(GSEOptions.Updates) then
-        GSEOptions.Updates = {}
+    if GSE.isEmpty(GSE.GSEOptions.msClickRate) then
+        GSE.GSEOptions.msClickRate = 250
+    end
+
+    if GSE.isEmpty(GSE.GSEOptions.Updates) then
+        GSE.GSEOptions.Updates = {}
     end
     -- A sequence's button shows its first step's icon, at rest as when running:
     -- the picked base icons are gone, and what was saved for them with them.
-    GSEOptions.SequenceBaseIcons = nil
+    GSE.GSEOptions.SequenceBaseIcons = nil
     -- The Tracker is gone (a fuller one is a separate addon): so are its
     -- settings, layouts and positions.
-    GSEOptions.SequenceIconFrame = nil
+    GSE.GSEOptions.SequenceIconFrame = nil
     -- GSE no longer sets WoW's key up/down CVar; a press runs one step either way.
-    GSEOptions.CvarActionButtonState = nil
-    if GSE.isEmpty(GSEOptions.Updates["3200"]) then
+    GSE.GSEOptions.CvarActionButtonState = nil
+    if GSE.isEmpty(GSE.GSEOptions.Updates["3200"]) then
         GSE3Storage = nil
-        GSEOptions.Updates["3200"] = true
+        GSE.GSEOptions.Updates["3200"] = true
     end
 
-    if GSE.isEmpty(GSE_C.Updates["3201"]) then
+    if GSE.isEmpty(GSE.GSE_C.Updates["3201"]) then
         local char = UnitFullName("player")
         local realm = GetRealmName()
-        if GSE_C and GSE_C["KeyBindings"] and GSE_C["KeyBindings"][char .. "-" .. realm] then
-            local tab = GSE_C["KeyBindings"][char .. "-" .. realm]
-            GSE_C["KeyBindings"][char .. "-" .. realm] = nil
-            GSE_C["KeyBindings"] = tab
+        if GSE.GSE_C and GSE.GSE_C["KeyBindings"] and GSE.GSE_C["KeyBindings"][char .. "-" .. realm] then
+            local tab = GSE.GSE_C["KeyBindings"][char .. "-" .. realm]
+            GSE.GSE_C["KeyBindings"][char .. "-" .. realm] = nil
+            GSE.GSE_C["KeyBindings"] = tab
         end
-        GSE_C.Updates["3201"] = true
+        GSE.GSE_C.Updates["3201"] = true
     end
-    if GSE.isEmpty(GSE_C.Updates["3202"]) then
+    if GSE.isEmpty(GSE.GSE_C.Updates["3202"]) then
         -- Drop the old "All" loadout from every spec. This was an elseif chain
         -- that cleared one spec at most, and for spec "2" cleared spec "3"'s
         -- -- an error on a character with no spec 3, before the flag below was
         -- set, so it failed again on every login.
-        for _, specBinds in pairs(type(GSE_C.KeyBindings) == "table" and GSE_C.KeyBindings or {}) do
+        for _, specBinds in pairs(type(GSE.GSE_C.KeyBindings) == "table" and GSE.GSE_C.KeyBindings or {}) do
             if type(specBinds) == "table" and type(specBinds.LoadOuts) == "table" then
                 specBinds.LoadOuts.All = nil
             end
         end
-        GSE_C.Updates["3202"] = true
+        GSE.GSE_C.Updates["3202"] = true
     end
-    if GSE.isEmpty(GSE_C.Updates["3212"]) then
-        if GSE_C["ActionBarBinds"] and GSE_C["ActionBarBinds"]["Loadouts"] then
-            GSE_C["ActionBarBinds"]["LoadOuts"] = GSE.CloneSequence(GSE_C["ActionBarBinds"]["Loadouts"])
-            GSE_C["ActionBarBinds"]["Loadouts"] = nil
+    if GSE.isEmpty(GSE.GSE_C.Updates["3212"]) then
+        if GSE.GSE_C["ActionBarBinds"] and GSE.GSE_C["ActionBarBinds"]["Loadouts"] then
+            GSE.GSE_C["ActionBarBinds"]["LoadOuts"] = GSE.CloneSequence(GSE.GSE_C["ActionBarBinds"]["Loadouts"])
+            GSE.GSE_C["ActionBarBinds"]["Loadouts"] = nil
         end
-        GSE_C.Updates["3212"] = true
+        GSE.GSE_C.Updates["3212"] = true
     end
 
     -- actionBarOverridePopup is account-wide and on unless the player turns it
     -- off (GSE.InstallProfileSettings); nothing turns it off for them.
-    if GSE.isEmpty(GSE_C.Updates["3218"]) then
-        if GSE_C["ActionBarBinds"] then
-            for k, v in pairs(GSE_C["ActionBarBinds"]["Specialisations"]) do
+    if GSE.isEmpty(GSE.GSE_C.Updates["3218"]) then
+        if GSE.GSE_C["ActionBarBinds"] then
+            for k, v in pairs(GSE.GSE_C["ActionBarBinds"]["Specialisations"]) do
                 for i, j in pairs(v) do
-                    GSE_C["ActionBarBinds"]["Specialisations"][k][i] = {["Sequence"] = j, ["Bind"] = i}
+                    GSE.GSE_C["ActionBarBinds"]["Specialisations"][k][i] = {["Sequence"] = j, ["Bind"] = i}
                 end
             end
-            for k, v in pairs(GSE_C["ActionBarBinds"]["LoadOuts"]) do
+            for k, v in pairs(GSE.GSE_C["ActionBarBinds"]["LoadOuts"]) do
                 for i, j in pairs(v) do
                     for m, l in pairs(j) do
-                        GSE_C["ActionBarBinds"]["LoadOuts"][k][i][m] = {["Sequence"] = l, ["Bind"] = m}
+                        GSE.GSE_C["ActionBarBinds"]["LoadOuts"][k][i][m] = {["Sequence"] = l, ["Bind"] = m}
                     end
                 end
             end
         end
-        GSE_C.Updates["3218"] = true
+        GSE.GSE_C.Updates["3218"] = true
     end
 
 
-    if GSE.isEmpty(GSEOptions.Updates["showMiniMap"]) then
-        if GSE.isEmpty(GSEOptions.showMiniMap) then
-            GSEOptions.showMiniMap = {
+    if GSE.isEmpty(GSE.GSEOptions.Updates["showMiniMap"]) then
+        if GSE.isEmpty(GSE.GSEOptions.showMiniMap) then
+            GSE.GSEOptions.showMiniMap = {
                 hide = true
             }
         end
-        GSEOptions.Updates["showMiniMap"] = true
+        GSE.GSEOptions.Updates["showMiniMap"] = true
     end
 
-    if GSE.isEmpty(GSEOptions.Updates["MacroResetModifiers"]) then
-        if GSE.isEmpty(GSEOptions.MacroResetModifiers) then
-            GSEOptions.MacroResetModifiers = {
+    if GSE.isEmpty(GSE.GSEOptions.Updates["MacroResetModifiers"]) then
+        if GSE.isEmpty(GSE.GSEOptions.MacroResetModifiers) then
+            GSE.GSEOptions.MacroResetModifiers = {
                 ["LeftButton"] = false,
                 ["RighttButton"] = false,
                 ["MiddleButton"] = false,
@@ -128,37 +128,37 @@ function GSE.PerformOneOffEvents()
                 ["AnyMod"] = false,
             }
         end
-        GSEOptions.Updates["MacroResetModifiers"] = true
+        GSE.GSEOptions.Updates["MacroResetModifiers"] = true
     end
 
-    if GSE.isEmpty(GSEOptions.Updates["3304"]) then
-        GSEOptions.shownew = true
-        GSEOptions.Updates["3304"] = true
+    if GSE.isEmpty(GSE.GSEOptions.Updates["3304"]) then
+        GSE.GSEOptions.shownew = true
+        GSE.GSEOptions.Updates["3304"] = true
     end
 
-    if GSE.isEmpty(GSEOptions.Updates["3310"]) then
-        GSEOptions.shownew = true
-        GSEOptions.Updates["3310"] = true
+    if GSE.isEmpty(GSE.GSEOptions.Updates["3310"]) then
+        GSE.GSEOptions.shownew = true
+        GSE.GSEOptions.Updates["3310"] = true
     end
 
     -- What's New is the GSE Action Bar now: show it once more.
-    if GSE.isEmpty(GSEOptions.Updates["3336"]) then
-        GSEOptions.shownew = true
-        GSEOptions.Updates["3336"] = true
+    if GSE.isEmpty(GSE.GSEOptions.Updates["3336"]) then
+        GSE.GSEOptions.shownew = true
+        GSE.GSEOptions.Updates["3336"] = true
     end
 
     -- Back-fill the modifier-pause toggles for users who upgraded into a
-    -- GSEOptions table that pre-dates these keys. SetDefaultOptions() only
+    -- GSE.GSEOptions table that pre-dates these keys. SetDefaultOptions() only
     -- fires on fresh installs (gated on DebugModules), so without this
     -- the three flags stay nil for existing users. Storage.lua's stamp
     -- already coerces nil → false at the secure-attribute level, but
     -- normalising to a literal boolean here means the Options UI getters
     -- and any future read sees a real value too.
-    if GSE.isEmpty(GSEOptions.Updates["modifierPause"]) then
-        if GSEOptions.ShiftPause == nil then GSEOptions.ShiftPause = false end
-        if GSEOptions.AltPause   == nil then GSEOptions.AltPause   = false end
-        if GSEOptions.CtrlPause  == nil then GSEOptions.CtrlPause  = false end
-        GSEOptions.Updates["modifierPause"] = true
+    if GSE.isEmpty(GSE.GSEOptions.Updates["modifierPause"]) then
+        if GSE.GSEOptions.ShiftPause == nil then GSE.GSEOptions.ShiftPause = false end
+        if GSE.GSEOptions.AltPause   == nil then GSE.GSEOptions.AltPause   = false end
+        if GSE.GSEOptions.CtrlPause  == nil then GSE.GSEOptions.CtrlPause  = false end
+        GSE.GSEOptions.Updates["modifierPause"] = true
     end
 
 end

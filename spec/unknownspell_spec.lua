@@ -27,7 +27,7 @@ describe("Unknown spells", function()
         return nil
       end,
     }
-    _G.GSESpellCache = {enUS = {}}
+    GSE.GSESpellCache = {enUS = {}}
     GSE.ClearTranslateStringCache()
   end)
 
@@ -36,24 +36,24 @@ describe("Unknown spells", function()
       assert.is_nil(GSE.GetSpellId("Immolation", mode), mode)
       local found, out = GSE.TranslateSpell("Immolation", mode)
       assert.is_false(found, mode)
-      assert.is_truthy(out:find(GSEOptions.UNKNOWN, 1, true), mode .. " coloured as unknown")
+      assert.is_truthy(out:find(GSE.GSEOptions.UNKNOWN, 1, true), mode .. " coloured as unknown")
     end
   end)
 
   it("a known spell still is", function()
     local found, out = GSE.TranslateSpell("Immolate", Statics.TranslatorMode.Current)
     assert.is_true(found)
-    assert.is_truthy(out:find(GSEOptions.KEYWORD, 1, true))
+    assert.is_truthy(out:find(GSE.GSEOptions.KEYWORD, 1, true))
   end)
 
   it("/cast shows an unknown spell in the unknown colour, keeping its conditionals", function()
     local out = GSE.TranslateString("/cast [noharm][dead] Immolation", Statics.TranslatorMode.Current)
-    assert.is_truthy(out:find(GSEOptions.UNKNOWN .. "Immolation", 1, true))
+    assert.is_truthy(out:find(GSE.GSEOptions.UNKNOWN .. "Immolation", 1, true))
     assert.is_truthy(out:find("[noharm][dead]", 1, true))
   end)
 
   it("a name from another locale's cache is still found", function()
-    GSESpellCache.deDE = {["Feuerbrand"] = 348}
+    GSE.GSESpellCache.deDE = {["Feuerbrand"] = 348}
     assert.are.equal("Feuerbrand", GSE.GetSpellId("Feuerbrand", Statics.TranslatorMode.Current))
     assert.are.equal(348, GSE.GetSpellId("Feuerbrand", Statics.TranslatorMode.ID))
   end)

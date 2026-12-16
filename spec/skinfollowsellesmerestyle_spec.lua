@@ -15,17 +15,18 @@ local function readSource(path)
 end
 
 describe("GSE's skin follows EllesmereUI's chosen style", function()
-  local appearance = readSource("GSE_Utils/Appearance.lua")
+  local appearance = readSource("GSE/Utils/Appearance.lua")
 
-  -- opts.mode: GSEOptions.SkinMode. opts.eui / opts.db: _G.EllesmereUI and
+  -- opts.mode: GSE.GSEOptions.SkinMode. opts.eui / opts.db: _G.EllesmereUI and
   -- EllesmereUIDB. opts.elvui: ElvUI loaded too.
   local function skin(opts)
     local s = assert(appearance:find("function GSE.GetInstalledSkinProviderName()", 1, true))
     local e = assert(appearance:find("--- True only when the user has explicitly chosen the Modern skin.", s, true))
     local code = "local GSE = ...\n" .. appearance:sub(s, e - 1) .. "\nreturn GSE"
     local globals = { EllesmereUI = opts.eui, EllesmereUIDB = opts.db, ElvUI = opts.elvui }
-    local GSE = { IsEllesmereUILoaded = function() return type(globals.EllesmereUI) == "table" end }
-    local env = { type = type, pcall = pcall, _G = globals, GSEOptions = { SkinMode = opts.mode } }
+    local GSE = { IsEllesmereUILoaded = function() return type(globals.EllesmereUI) == "table" end,
+      GSEOptions = { SkinMode = opts.mode } }
+    local env = { type = type, pcall = pcall, _G = globals }
     local chunk
     if loadstring then
       chunk = assert(loadstring(code))

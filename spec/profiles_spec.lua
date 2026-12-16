@@ -32,11 +32,11 @@ describe("Profiles", function()
       GetSpecialization = function() return currentSpec end,
       GetSpecializationInfo = function(i) return SPECS[i] end,
     }
-    _G.GSEStore = nil
+    GSE.GSEStore = nil
     GSE.LoadStore()
-    _G.GSE_C = { Updates = {} }
-    _G.GSEOptions = { msClickRate = 250, ShiftPause = false, MacroResetModifiers = { LeftShift = false } }
-    setmetatable(GSEOptions, nil)
+    GSE.GSE_C = { Updates = {} }
+    GSE.GSEOptions = { msClickRate = 250, ShiftPause = false, MacroResetModifiers = { LeftShift = false } }
+    setmetatable(GSE.GSEOptions, nil)
   end)
 
   -- A Classic, or WoW Forever's client.
@@ -45,7 +45,7 @@ describe("Profiles", function()
   end
 
   local function loginAs(binds, overrides)
-    _G.GSE_C = { Updates = {}, KeyBindings = binds or {}, ActionBarBinds = { Specialisations = overrides or {} } }
+    GSE.GSE_C = { Updates = {}, KeyBindings = binds or {}, ActionBarBinds = { Specialisations = overrides or {} } }
   end
 
   describe("migration", function()
@@ -53,41 +53,41 @@ describe("Profiles", function()
       loginAs({ ["3"] = { ["CTRL-1"] = "seqA", LoadOuts = { ["111"] = { ["F"] = "seqL" } } } },
               { ["3"] = { ActionButton1 = { Bind = "ActionButton1", Sequence = "seqA" } } })
       assert.is_true(GSE.MigrateToProfiles())
-      local p = GSEStore.profile[2][3]
-      assert.is_nil(GSEStore.profile[2][70], "by the specialisation's index, not its id")
+      local p = GSE.GSEStore.profile[2][3]
+      assert.is_nil(GSE.GSEStore.profile[2][70], "by the specialisation's index, not its id")
       assert.are.same({ ["CTRL-1"] = "seqA" }, p.KeyBindings)
       assert.are.equal("seqA", p.ActionBarBinds.ActionButton1.Sequence)
       assert.is_true(GSE.UsesSharedProfile("3"))
-      assert.is_nil(GSE_C.KeyBindings["3"]["CTRL-1"], "no own copy left")
-      assert.are.same({ ["F"] = "seqL" }, GSE_C.KeyBindings["3"].LoadOuts["111"], "loadouts stay on the character")
+      assert.is_nil(GSE.GSE_C.KeyBindings["3"]["CTRL-1"], "no own copy left")
+      assert.are.same({ ["F"] = "seqL" }, GSE.GSE_C.KeyBindings["3"].LoadOuts["111"], "loadouts stay on the character")
       assert.are.same({ ["CTRL-1"] = "seqA" }, GSE.SpecKeyBinds("3"))
     end)
 
     it("a character with the same binds just uses the profile", function()
-      GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["CTRL-1"] = "seqA" }, ActionBarBinds = {} } } }
+      GSE.GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["CTRL-1"] = "seqA" }, ActionBarBinds = {} } } }
       loginAs({ ["3"] = { ["CTRL-1"] = "seqA" } })
       GSE.MigrateToProfiles()
       assert.is_true(GSE.UsesSharedProfile("3"))
-      assert.is_nil(GSE_C.KeyBindings["3"]["CTRL-1"])
+      assert.is_nil(GSE.GSE_C.KeyBindings["3"]["CTRL-1"])
     end)
 
     it("a character with different binds keeps them, opted out -- nothing is lost", function()
-      GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["CTRL-1"] = "seqA" }, ActionBarBinds = {} } } }
+      GSE.GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["CTRL-1"] = "seqA" }, ActionBarBinds = {} } } }
       loginAs({ ["3"] = { ["CTRL-1"] = "seqB" } })
       GSE.MigrateToProfiles()
       assert.is_false(GSE.UsesSharedProfile("3"))
       assert.are.equal("seqB", GSE.SpecKeyBinds("3")["CTRL-1"])
-      assert.are.equal("seqA", GSEStore.profile[2][3].KeyBindings["CTRL-1"], "the profile is untouched")
+      assert.are.equal("seqA", GSE.GSEStore.profile[2][3].KeyBindings["CTRL-1"], "the profile is untouched")
     end)
 
     it("runs once, and does not wait on the spec API: the index is the key", function()
       loginAs({ ["3"] = { ["CTRL-1"] = "seqA" } })
       _G.C_SpecializationInfo.GetSpecializationInfo = function() return nil end
       assert.is_true(GSE.MigrateToProfiles(), "early in a login")
-      assert.are.same({ ["CTRL-1"] = "seqA" }, GSEStore.profile[2][3].KeyBindings)
-      GSE_C.KeyBindings["3"]["CTRL-9"] = "seqZ"
+      assert.are.same({ ["CTRL-1"] = "seqA" }, GSE.GSEStore.profile[2][3].KeyBindings)
+      GSE.GSE_C.KeyBindings["3"]["CTRL-9"] = "seqZ"
       GSE.MigrateToProfiles()
-      assert.is_nil(GSEStore.profile[2][3].KeyBindings["CTRL-9"], "never again")
+      assert.is_nil(GSE.GSEStore.profile[2][3].KeyBindings["CTRL-9"], "never again")
     end)
 
     it("is per class on a client without specialisations, as its one spec group", function()
@@ -96,66 +96,66 @@ describe("Profiles", function()
       _G.C_SpecializationInfo = nil
       loginAs({ ["1"] = { ["CTRL-1"] = "seqA" } })
       GSE.MigrateToProfiles()
-      assert.are.same({ ["CTRL-1"] = "seqA" }, GSEStore.profile[2][1].KeyBindings)
+      assert.are.same({ ["CTRL-1"] = "seqA" }, GSE.GSEStore.profile[2][1].KeyBindings)
     end)
   end)
 
   describe("opting in and out", function()
     it("leaving copies the profile; rejoining drops the character's own", function()
-      GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["CTRL-1"] = "seqA" },
+      GSE.GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["CTRL-1"] = "seqA" },
         ActionBarBinds = { B1 = { Bind = "B1", Sequence = "seqA" } } } } }
       loginAs({})
       GSE.SetSharedProfile("3", false)
       assert.is_false(GSE.UsesSharedProfile("3"))
       GSE.SpecKeyBinds("3", true)["CTRL-2"] = "seqC"
       GSE.SpecOverrides("3", true).B1.Sequence = "seqC"
-      assert.is_nil(GSEStore.profile[2][3].KeyBindings["CTRL-2"], "edits stay the character's")
-      assert.are.equal("seqA", GSEStore.profile[2][3].ActionBarBinds.B1.Sequence)
+      assert.is_nil(GSE.GSEStore.profile[2][3].KeyBindings["CTRL-2"], "edits stay the character's")
+      assert.are.equal("seqA", GSE.GSEStore.profile[2][3].ActionBarBinds.B1.Sequence)
       GSE.SetSharedProfile("3", true)
       assert.is_true(GSE.UsesSharedProfile("3"))
       assert.are.same({ ["CTRL-1"] = "seqA" }, GSE.SpecKeyBinds("3"))
-      assert.is_nil(GSE_C.ActionBarBinds.Specialisations["3"])
+      assert.is_nil(GSE.GSE_C.ActionBarBinds.Specialisations["3"])
     end)
   end)
 
   describe("settings", function()
     it("come from the current spec's profile, else the account", function()
       GSE.InstallProfileSettings()
-      assert.is_nil(rawget(GSEOptions, "msClickRate"), "moved out of the raw table")
-      assert.are.equal(250, GSEOptions.msClickRate, "the account-wide value until a profile says otherwise")
-      GSEOptions.msClickRate = 100
-      assert.are.equal(100, GSEOptions.msClickRate)
-      assert.are.equal(100, GSEStore.profile[2][3].Settings.msClickRate, "written to Retribution's profile")
+      assert.is_nil(rawget(GSE.GSEOptions, "msClickRate"), "moved out of the raw table")
+      assert.are.equal(250, GSE.GSEOptions.msClickRate, "the account-wide value until a profile says otherwise")
+      GSE.GSEOptions.msClickRate = 100
+      assert.are.equal(100, GSE.GSEOptions.msClickRate)
+      assert.are.equal(100, GSE.GSEStore.profile[2][3].Settings.msClickRate, "written to Retribution's profile")
       currentSpec = 2
-      assert.are.equal(250, GSEOptions.msClickRate, "Protection still has the account-wide value")
-      assert.are.equal(250, GSEOptions.ProfileDefaults.msClickRate)
+      assert.are.equal(250, GSE.GSEOptions.msClickRate, "Protection still has the account-wide value")
+      assert.are.equal(250, GSE.GSEOptions.ProfileDefaults.msClickRate)
     end)
 
     it("copies a table setting into the profile before it can be edited", function()
       GSE.InstallProfileSettings()
-      GSEOptions.MacroResetModifiers.LeftShift = true
-      assert.is_true(GSEOptions.MacroResetModifiers.LeftShift)
-      assert.is_false(GSEOptions.ProfileDefaults.MacroResetModifiers.LeftShift, "the account-wide one is untouched")
+      GSE.GSEOptions.MacroResetModifiers.LeftShift = true
+      assert.is_true(GSE.GSEOptions.MacroResetModifiers.LeftShift)
+      assert.is_false(GSE.GSEOptions.ProfileDefaults.MacroResetModifiers.LeftShift, "the account-wide one is untouched")
       currentSpec = 1
-      assert.is_false(GSEOptions.MacroResetModifiers.LeftShift, "another spec starts from the account-wide one")
+      assert.is_false(GSE.GSEOptions.MacroResetModifiers.LeftShift, "another spec starts from the account-wide one")
     end)
 
     it("leaves every other option where it was", function()
-      GSEOptions.DebugModules = { x = true }
+      GSE.GSEOptions.DebugModules = { x = true }
       GSE.InstallProfileSettings()
-      assert.is_true(rawget(GSEOptions, "DebugModules").x)
-      GSEOptions.showMiniMap = true
-      assert.is_true(rawget(GSEOptions, "showMiniMap"))
+      assert.is_true(rawget(GSE.GSEOptions, "DebugModules").x)
+      GSE.GSEOptions.showMiniMap = true
+      assert.is_true(rawget(GSE.GSEOptions, "showMiniMap"))
     end)
   end)
 
   it("follows a sequence that moved", function()
-    GSEStore.alias = { ["local-1"] = "pidA00000000000000000000" }
-    GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["CTRL-1"] = "local-1" },
+    GSE.GSEStore.alias = { ["local-1"] = "pidA00000000000000000000" }
+    GSE.GSEStore.profile = { [2] = { [3] = { KeyBindings = { ["CTRL-1"] = "local-1" },
       ActionBarBinds = { B1 = { Bind = "B1", Sequence = "local-1" } } } } }
     GSE.UpdateProfileSequenceRefs()
-    assert.are.equal("pidA00000000000000000000", GSEStore.profile[2][3].KeyBindings["CTRL-1"])
-    assert.are.equal("pidA00000000000000000000", GSEStore.profile[2][3].ActionBarBinds.B1.Sequence)
+    assert.are.equal("pidA00000000000000000000", GSE.GSEStore.profile[2][3].KeyBindings["CTRL-1"])
+    assert.are.equal("pidA00000000000000000000", GSE.GSEStore.profile[2][3].ActionBarBinds.B1.Sequence)
   end)
   -- What the binds are split by, from which client this is: Retail's
   -- specialisations by index, and off Retail Primary and Secondary (which the
@@ -178,7 +178,7 @@ describe("Profiles", function()
       assert.are.equal(3, #specs)
       assert.are.equal(3, GSE.SpecIDForKey("3"), "the index, 1 to 4: not the specialisation's id")
       local p = GSE.Profile("3", true)
-      assert.are.equal(GSEStore.profile[2][3], p)
+      assert.are.equal(GSE.GSEStore.profile[2][3], p)
     end)
 
     -- #2287: Retail shares WoW Forever's API. With the spec-group setter there
@@ -198,8 +198,8 @@ describe("Profiles", function()
         currentSpec = 2
         assert.are.equal("2", GSE.CurrentSpecKey())
         GSE.SpecKeyBinds(nil, true).F = "seqProt"
-        assert.are.equal("seqRet", GSEStore.profile[2][3].KeyBindings.F, "Retribution's is its own")
-        assert.are.equal("seqProt", GSEStore.profile[2][2].KeyBindings.F)
+        assert.are.equal("seqRet", GSE.GSEStore.profile[2][3].KeyBindings.F, "Retribution's is its own")
+        assert.are.equal("seqProt", GSE.GSEStore.profile[2][2].KeyBindings.F)
       end)
       _G.SetActiveTalentGroup, _G.C_ClassTalents = nil, nil
       if not ok then error(err, 0) end
@@ -241,7 +241,7 @@ describe("Profiles", function()
         assert.are.equal(1, GSE.SpecIDForKey("1"))
         assert.are.equal(2, GSE.SpecIDForKey("2"))
         assert.are.equal("table", type(GSE.Profile("1", true)), "a profile from the first login pass, not nil")
-        assert.are.equal(GSEStore.profile[2][1], GSE.Profile("1"))
+        assert.are.equal(GSE.GSEStore.profile[2][1], GSE.Profile("1"))
       end)
       GSE.IsForever = nil
       if not ok then error(err, 0) end
@@ -268,15 +268,15 @@ describe("Profiles", function()
 
       it("Forever: what 3.3.38 saved is read again, Primary and Secondary", function()
         onForever(function()
-          GSEStore.profile = { [9] = { [1490] = saved("F", "seqA"), ["1490:2"] = saved("G", "seqB") } }
+          GSE.GSEStore.profile = { [9] = { [1490] = saved("F", "seqA"), ["1490:2"] = saved("G", "seqB") } }
           _G.UnitClass = function() return "Warlock", "WARLOCK", 9 end
           assert.is_true(GSE.MoveProfilesToSpecGroups())
           assert.are.same({ F = "seqA" }, GSE.SpecKeyBinds("1"))
           assert.are.equal("seqA", GSE.SpecOverrides("1").B1.Sequence)
-          assert.are.equal(100, GSEStore.profile[9][1].Settings.msClickRate)
+          assert.are.equal(100, GSE.GSEStore.profile[9][1].Settings.msClickRate)
           assert.are.same({ G = "seqB" }, GSE.SpecKeyBinds("2"))
           local keys = {}
-          for k in pairs(GSEStore.profile[9]) do keys[#keys + 1] = tostring(k) end
+          for k in pairs(GSE.GSEStore.profile[9]) do keys[#keys + 1] = tostring(k) end
           table.sort(keys)
           assert.are.same({ "1", "2" }, keys)
         end)
@@ -284,17 +284,17 @@ describe("Profiles", function()
 
       it("Forever: what was set up again on 3.3.39 stays, the older fills in the rest", function()
         onForever(function()
-          GSEStore.profile = { [9] = {
+          GSE.GSEStore.profile = { [9] = {
             [1490] = { KeyBindings = { F = "seqA", G = "seqOld" }, ActionBarBinds = { B1 = { Bind = "B1", Sequence = "seqA" } } },
             [9] = { KeyBindings = { G = "seqNew" }, Settings = { msClickRate = 80 } },
           } }
           GSE.MoveProfilesToSpecGroups()
-          local p = GSEStore.profile[9][1]
+          local p = GSE.GSEStore.profile[9][1]
           assert.are.same({ F = "seqA", G = "seqNew" }, p.KeyBindings)
           assert.are.equal("seqA", p.ActionBarBinds.B1.Sequence)
           assert.are.equal(80, p.Settings.msClickRate)
-          assert.is_nil(GSEStore.profile[9][1490])
-          assert.is_nil(GSEStore.profile[9][9])
+          assert.is_nil(GSE.GSEStore.profile[9][1490])
+          assert.is_nil(GSE.GSEStore.profile[9][9])
         end)
       end)
 
@@ -303,14 +303,14 @@ describe("Profiles", function()
       -- 3.3.38 saved by is.
       it("Forever: a table setting chosen on 3.3.38 beats the account's copy 3.3.39 made", function()
         onForever(function()
-          GSEOptions.SkyRidingBinds = {}
+          GSE.GSEOptions.SkyRidingBinds = {}
           GSE.InstallProfileSettings()
-          GSEStore.profile = { [9] = {
+          GSE.GSEStore.profile = { [9] = {
             [1490] = { Settings = { MacroResetModifiers = { LeftShift = true }, SkyRidingBinds = { X = "old" } } },
             [9] = { Settings = { MacroResetModifiers = { LeftShift = false }, SkyRidingBinds = { X = "edited" } } },
           } }
           GSE.MoveProfilesToSpecGroups()
-          local s = GSEStore.profile[9][1].Settings
+          local s = GSE.GSEStore.profile[9][1].Settings
           assert.is_true(s.MacroResetModifiers.LeftShift, "the one chosen on 3.3.38")
           assert.are.equal("edited", s.SkyRidingBinds.X, "one changed since 3.3.39 is kept")
         end)
@@ -318,67 +318,67 @@ describe("Profiles", function()
 
       it("every class in the one pass, whoever logs in", function()
         onForever(function()
-          GSEStore.profile = { [9] = { [1490] = saved("F", "seqA") }, [8] = { [1482] = saved("H", "seqM") },
+          GSE.GSEStore.profile = { [9] = { [1490] = saved("F", "seqA") }, [8] = { [1482] = saved("H", "seqM") },
             [11] = { [11] = saved("J", "seqD"), ["11:2"] = saved("K", "seqE") } }
           GSE.MoveProfilesToSpecGroups()
-          assert.are.same({ F = "seqA" }, GSEStore.profile[9][1].KeyBindings)
-          assert.are.same({ H = "seqM" }, GSEStore.profile[8][1].KeyBindings)
-          assert.are.same({ J = "seqD" }, GSEStore.profile[11][1].KeyBindings)
-          assert.are.same({ K = "seqE" }, GSEStore.profile[11][2].KeyBindings)
-          assert.is_nil(GSEStore.profile[11][11])
-          assert.is_nil(GSEStore.profile[11]["11:2"])
+          assert.are.same({ F = "seqA" }, GSE.GSEStore.profile[9][1].KeyBindings)
+          assert.are.same({ H = "seqM" }, GSE.GSEStore.profile[8][1].KeyBindings)
+          assert.are.same({ J = "seqD" }, GSE.GSEStore.profile[11][1].KeyBindings)
+          assert.are.same({ K = "seqE" }, GSE.GSEStore.profile[11][2].KeyBindings)
+          assert.is_nil(GSE.GSEStore.profile[11][11])
+          assert.is_nil(GSE.GSEStore.profile[11]["11:2"])
         end)
       end)
 
       -- Classes 1 and 2 are kept by a number that is also a spec group.
       it("a Warrior's Primary stays at 1, and a Paladin's leaves 2 for its Secondary", function()
         dualSpec(3, 1)
-        GSEStore.profile = {
+        GSE.GSEStore.profile = {
           [1] = { [1] = saved("F", "warPrimary"), ["1:2"] = saved("G", "warSecondary") },
           [2] = { [2] = saved("H", "palPrimary"), ["2:2"] = saved("J", "palSecondary") },
         }
         assert.is_true(GSE.MoveProfilesToSpecGroups())
-        assert.are.same({ F = "warPrimary" }, GSEStore.profile[1][1].KeyBindings)
-        assert.are.same({ G = "warSecondary" }, GSEStore.profile[1][2].KeyBindings)
-        assert.are.same({ H = "palPrimary" }, GSEStore.profile[2][1].KeyBindings)
-        assert.are.same({ J = "palSecondary" }, GSEStore.profile[2][2].KeyBindings)
-        assert.is_nil(GSEStore.profile[1]["1:2"])
-        assert.is_nil(GSEStore.profile[2]["2:2"])
+        assert.are.same({ F = "warPrimary" }, GSE.GSEStore.profile[1][1].KeyBindings)
+        assert.are.same({ G = "warSecondary" }, GSE.GSEStore.profile[1][2].KeyBindings)
+        assert.are.same({ H = "palPrimary" }, GSE.GSEStore.profile[2][1].KeyBindings)
+        assert.are.same({ J = "palSecondary" }, GSE.GSEStore.profile[2][2].KeyBindings)
+        assert.is_nil(GSE.GSEStore.profile[1]["1:2"])
+        assert.is_nil(GSE.GSEStore.profile[2]["2:2"])
       end)
 
       it("a Paladin with no Secondary saved leaves 2 empty", function()
         dualSpec(3, 1)
-        GSEStore.profile = { [2] = { [2] = saved("H", "palPrimary") } }
+        GSE.GSEStore.profile = { [2] = { [2] = saved("H", "palPrimary") } }
         GSE.MoveProfilesToSpecGroups()
-        assert.are.same({ H = "palPrimary" }, GSEStore.profile[2][1].KeyBindings)
-        assert.is_nil(GSEStore.profile[2][2])
+        assert.are.same({ H = "palPrimary" }, GSE.GSEStore.profile[2][1].KeyBindings)
+        assert.is_nil(GSE.GSEStore.profile[2][2])
       end)
 
       it("Forever, two old ids for a class: the one the client names, the other left", function()
         onForever(function()
-          GSEStore.profile = { [9] = { [1490] = saved("F", "seqA"), [3] = saved("H", "seqR") } }
+          GSE.GSEStore.profile = { [9] = { [1490] = saved("F", "seqA"), [3] = saved("H", "seqR") } }
           C_SpecializationInfo.GetSpecializationInfoForClassID = function(classID) return classID == 9 and 1490 or nil end
           GSE.MoveProfilesToSpecGroups()
           C_SpecializationInfo.GetSpecializationInfoForClassID = nil
-          assert.are.same({ F = "seqA" }, GSEStore.profile[9][1].KeyBindings)
-          assert.are.same({ H = "seqR" }, GSEStore.profile[9][3].KeyBindings)
+          assert.are.same({ F = "seqA" }, GSE.GSEStore.profile[9][1].KeyBindings)
+          assert.are.same({ H = "seqR" }, GSE.GSEStore.profile[9][3].KeyBindings)
         end)
       end)
 
       it("only Forever has an old id: another client's other numbers are left", function()
         dualSpec(3, 1)
-        GSEStore.profile = { [9] = { [9] = saved("F", "seqA"), [1490] = saved("H", "seqX") } }
+        GSE.GSEStore.profile = { [9] = { [9] = saved("F", "seqA"), [1490] = saved("H", "seqX") } }
         GSE.MoveProfilesToSpecGroups()
-        assert.are.same({ F = "seqA" }, GSEStore.profile[9][1].KeyBindings)
-        assert.are.same({ H = "seqX" }, GSEStore.profile[9][1490].KeyBindings)
+        assert.are.same({ F = "seqA" }, GSE.GSEStore.profile[9][1].KeyBindings)
+        assert.are.same({ H = "seqX" }, GSE.GSEStore.profile[9][1490].KeyBindings)
       end)
 
       it("Retail keeps its profiles by specialisation: nothing moves", function()
         C_SpecializationInfo.SetActiveSpecGroup = function() end
-        GSEStore.profile = { [2] = { [2] = saved("G", "seqP"), [3] = saved("F", "seqA") } }
+        GSE.GSEStore.profile = { [2] = { [2] = saved("G", "seqP"), [3] = saved("F", "seqA") } }
         assert.is_false(GSE.MoveProfilesToSpecGroups())
-        assert.are.same({ G = "seqP" }, GSEStore.profile[2][2].KeyBindings, "Protection's, not a Secondary's")
-        assert.are.same({ F = "seqA" }, GSEStore.profile[2][3].KeyBindings)
+        assert.are.same({ G = "seqP" }, GSE.GSEStore.profile[2][2].KeyBindings, "Protection's, not a Secondary's")
+        assert.are.same({ F = "seqA" }, GSE.GSEStore.profile[2][3].KeyBindings)
       end)
 
       -- OneOffEvents.lua cannot be loaded here, so this reads the gate out of
@@ -388,9 +388,9 @@ describe("Profiles", function()
         local fh = assert(io.open("GSE/API/OneOffEvents.lua", "r"))
         local src = fh:read("*a"):gsub("\r\n", "\n")
         fh:close()
-        assert.truthy(src:find('    if GSE.isEmpty(GSEOptions.Updates["profileSpecGroups"]) then\n'
+        assert.truthy(src:find('    if GSE.isEmpty(GSE.GSEOptions.Updates["profileSpecGroups"]) then\n'
           .. '        GSE.MoveProfilesToSpecGroups()\n'
-          .. '        GSEOptions.Updates["profileSpecGroups"] = true\n', 1, true))
+          .. '        GSE.GSEOptions.Updates["profileSpecGroups"] = true\n', 1, true))
         assert.is_nil(src:find("GSE_C.Updates.profileSpecGroups", 1, true))
       end)
     end)
@@ -406,31 +406,31 @@ describe("Profiles", function()
       end
       it("every class's, whoever logs in", function()
         listSpecs()
-        GSEStore.profile = {
+        GSE.GSEStore.profile = {
           [2] = { [66] = { KeyBindings = { F9 = "seqProt" } }, [70] = { KeyBindings = { F9 = "seqRet" } } },
           [1] = { [72] = { KeyBindings = { F9 = "seqFury" }, Settings = { msClickRate = 100 } } },
         }
         assert.is_true(GSE.MoveProfilesToSpecIndex())
-        assert.are.same({ F9 = "seqProt" }, GSEStore.profile[2][2].KeyBindings)
-        assert.are.same({ F9 = "seqRet" }, GSEStore.profile[2][3].KeyBindings)
-        assert.is_nil(GSEStore.profile[2][66])
-        assert.is_nil(GSEStore.profile[2][70])
-        assert.are.equal(100, GSEStore.profile[1][2].Settings.msClickRate)
+        assert.are.same({ F9 = "seqProt" }, GSE.GSEStore.profile[2][2].KeyBindings)
+        assert.are.same({ F9 = "seqRet" }, GSE.GSEStore.profile[2][3].KeyBindings)
+        assert.is_nil(GSE.GSEStore.profile[2][66])
+        assert.is_nil(GSE.GSEStore.profile[2][70])
+        assert.are.equal(100, GSE.GSEStore.profile[1][2].Settings.msClickRate)
         assert.are.same({ F9 = "seqRet" }, GSE.SpecKeyBinds("3"), "read where the character looks")
       end)
 
       -- The reporter's file: [2][2] and [2][3] beside [2][66] and [2][70].
       it("the one kept by the id stays; one already at the index fills in the rest", function()
         listSpecs()
-        GSEStore.profile = { [2] = {
+        GSE.GSEStore.profile = { [2] = {
           [2] = { KeyBindings = { F9 = "seqOld", F11 = "seqWoG" }, ActionBarBinds = {} },
           [66] = { KeyBindings = { F9 = "seqNew" }, Settings = { msClickRate = 80 } },
         } }
         GSE.MoveProfilesToSpecIndex()
-        local p = GSEStore.profile[2][2]
+        local p = GSE.GSEStore.profile[2][2]
         assert.are.same({ F9 = "seqNew", F11 = "seqWoG" }, p.KeyBindings)
         assert.are.equal(80, p.Settings.msClickRate)
-        assert.is_nil(GSEStore.profile[2][66])
+        assert.is_nil(GSE.GSEStore.profile[2][66])
       end)
 
       it("the namespaced API answering with a table is read too", function()
@@ -438,42 +438,42 @@ describe("Profiles", function()
           local specID = CLASS_SPECS[classID] and CLASS_SPECS[classID][index]
           return specID and { specID = specID } or nil
         end
-        GSEStore.profile = { [2] = { [70] = { KeyBindings = { F9 = "seqRet" } } } }
+        GSE.GSEStore.profile = { [2] = { [70] = { KeyBindings = { F9 = "seqRet" } } } }
         assert.is_true(GSE.MoveProfilesToSpecIndex())
-        assert.are.same({ F9 = "seqRet" }, GSEStore.profile[2][3].KeyBindings)
+        assert.are.same({ F9 = "seqRet" }, GSE.GSEStore.profile[2][3].KeyBindings)
       end)
 
       it("waits while the client cannot list a class's specialisations", function()
-        GSEStore.profile = { [2] = { [70] = { KeyBindings = { F9 = "seqRet" } } } }
+        GSE.GSEStore.profile = { [2] = { [70] = { KeyBindings = { F9 = "seqRet" } } } }
         assert.is_false(GSE.MoveProfilesToSpecIndex(), "to be tried at the next login")
-        assert.are.same({ F9 = "seqRet" }, GSEStore.profile[2][70].KeyBindings, "nothing lost")
+        assert.are.same({ F9 = "seqRet" }, GSE.GSEStore.profile[2][70].KeyBindings, "nothing lost")
         listSpecs()
         assert.is_true(GSE.MoveProfilesToSpecIndex())
-        assert.are.same({ F9 = "seqRet" }, GSEStore.profile[2][3].KeyBindings)
+        assert.are.same({ F9 = "seqRet" }, GSE.GSEStore.profile[2][3].KeyBindings)
       end)
 
       it("a number that is none of the class's specialisations is left, and not waited on", function()
         listSpecs()
-        GSEStore.profile = { [2] = { [1490] = { KeyBindings = { F9 = "seqX" } }, [3] = { KeyBindings = { F9 = "seqRet" } } } }
+        GSE.GSEStore.profile = { [2] = { [1490] = { KeyBindings = { F9 = "seqX" } }, [3] = { KeyBindings = { F9 = "seqRet" } } } }
         assert.is_true(GSE.MoveProfilesToSpecIndex())
-        assert.are.same({ F9 = "seqX" }, GSEStore.profile[2][1490].KeyBindings)
-        assert.are.same({ F9 = "seqRet" }, GSEStore.profile[2][3].KeyBindings)
+        assert.are.same({ F9 = "seqX" }, GSE.GSEStore.profile[2][1490].KeyBindings)
+        assert.are.same({ F9 = "seqRet" }, GSE.GSEStore.profile[2][3].KeyBindings)
       end)
 
       it("a spec-group client's are left: 1 and 2 are Primary and Secondary there", function()
         notRetail()
         listSpecs()
-        GSEStore.profile = { [2] = { [70] = { KeyBindings = { F9 = "seqRet" } } } }
+        GSE.GSEStore.profile = { [2] = { [70] = { KeyBindings = { F9 = "seqRet" } } } }
         assert.is_true(GSE.MoveProfilesToSpecIndex(), "nothing to do")
-        assert.are.same({ F9 = "seqRet" }, GSEStore.profile[2][70].KeyBindings)
+        assert.are.same({ F9 = "seqRet" }, GSE.GSEStore.profile[2][70].KeyBindings)
       end)
 
       it("is flagged for the account only once it has run to the end", function()
         local fh = assert(io.open("GSE/API/OneOffEvents.lua", "r"))
         local src = fh:read("*a"):gsub("\r\n", "\n")
         fh:close()
-        assert.truthy(src:find('    if GSE.isEmpty(GSEOptions.Updates["profileSpecIndex"]) and GSE.MoveProfilesToSpecIndex() then\n'
-          .. '        GSEOptions.Updates["profileSpecIndex"] = true\n', 1, true))
+        assert.truthy(src:find('    if GSE.isEmpty(GSE.GSEOptions.Updates["profileSpecIndex"]) and GSE.MoveProfilesToSpecIndex() then\n'
+          .. '        GSE.GSEOptions.Updates["profileSpecIndex"] = true\n', 1, true))
       end)
     end)
 

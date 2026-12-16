@@ -10,8 +10,8 @@ local FILES = {
   "GSE/API/Events.lua", "GSE/API/Storage.lua", "GSE/API/Init.lua",
   "GSE_GUI/Editor.lua", "GSE_GUI/Editor_Metadata.lua", "GSE_GUI/Editor_Keybind.lua",
   "GSE_GUI/Editor_Tree.lua", "GSE_GUI/DebugWindow.lua",
-  "GSE_Utils/Events.lua", "GSE_Utils/Utils.lua",
-  "GSE_QoL/QoL.lua", "GSE_LDB/LDBProvider.lua", "GSE_Options/Options.lua",
+  "GSE/Utils/Events.lua", "GSE/Utils/Utils.lua",
+  "GSE_QoL/QoL.lua", "GSE/LDB/LDBProvider.lua", "GSE/Options/Options.lua",
 }
 
 local function readSource(path)

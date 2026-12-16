@@ -1,8 +1,6 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
 
-local function setup()
-local Statics = ns.GSE.Static
+local Statics = GSE.Static
 
 Statics.Patrons = {
     [[Shane Kuchler]],
@@ -348,5 +346,3 @@ Statics.Patrons = {
     [[Russell Baker]],
     [[Ray Adams]]
 }
-end
-table.insert(ns.deferred, setup)

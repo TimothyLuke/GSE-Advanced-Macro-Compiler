@@ -92,7 +92,7 @@ GSEWhatsNewShowNextLoginText:SetText(L["Show next time you login."])
 shownew:SetScript(
     "OnClick",
     function(self)
-        GSEOptions.shownew = self:GetChecked()
+        GSE.GSEOptions.shownew = self:GetChecked()
     end
 )
 
@@ -101,7 +101,7 @@ function GSE.ShowUpdateNotes()
     tldr:SetHeight(tldr:GetStringHeight())
     label:SetText(L["WhatsNew"] .. "\n\n")
     label:SetHeight(label:GetStringHeight())
-    shownew:SetChecked(GSEOptions.shownew)
+    shownew:SetChecked(GSE.GSEOptions.shownew)
     shownew:SetPoint("TOPLEFT", label, "BOTTOMLEFT", -4, -12)
     content:SetHeight(tldr:GetStringHeight() + 38 + label:GetStringHeight() + shownew:GetHeight() + 24)
     whatsnewframe:Show()

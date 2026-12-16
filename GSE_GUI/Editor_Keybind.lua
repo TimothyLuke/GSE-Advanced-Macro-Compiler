@@ -9,7 +9,7 @@ local L = GSE.L
 
 if GSE.isEmpty(GSE.GUI) then GSE.GUI = {} end
 
--- Keybinds and overrides hold the id of the sequence they run (GSE_C is
+-- Keybinds and overrides hold the id of the sequence they run (GSE.GSE_C is
 -- brought up to date at login -- GSE.UpdateCharacterSequenceRefs). A value
 -- that is not an id is looked up as a name, for anything that slipped past.
 local function sequenceIdOf(ref)
@@ -131,15 +131,15 @@ end
 
 -- The table an actionbar override for this spec (and optionally this talent
 -- loadout) lives in.  `create` builds the intermediate tables; without it a
--- missing scope returns nil rather than littering GSE_C on a read.  The
+-- missing scope returns nil rather than littering GSE.GSE_C on a read.  The
 -- shape: Specialisations[spec][key] / LoadOuts[spec][loadout][key], where key
 -- is the button name, or name-state when a button state is set.
 local function overrideScope(specialization, loadout, create)
-    local binds = GSE_C["ActionBarBinds"]
+    local binds = GSE.GSE_C["ActionBarBinds"]
     if not binds then
         if not create then return nil end
         binds = {}
-        GSE_C["ActionBarBinds"] = binds
+        GSE.GSE_C["ActionBarBinds"] = binds
     end
     specialization = tostring(specialization)
     -- The spec's: the shared profile's, or this character's own (Profiles.lua).
@@ -338,7 +338,7 @@ local function buildKeybindMenu()
     -- a row on the panel.  Overrides whose sequence no longer exists are
     -- pruned here in one pass, as the leaf builder used to do.
     do
-        local binds = GSE_C["ActionBarBinds"] or {}
+        local binds = GSE.GSE_C["ActionBarBinds"] or {}
         for _, buttons in pairs(binds["Specialisations"] or {}) do
             for key, override in pairs(buttons) do
                 if type(override) ~= "table" or not sequenceExists(override.Sequence) then buttons[key] = nil end
@@ -877,7 +877,7 @@ local function actionButtonNames()
         if _G[name] then buttonlist[name] = name end
     end
     -- Anything a saved override names that exists but was not auto-detected.
-    local binds = GSE_C["ActionBarBinds"] or {}
+    local binds = GSE.GSE_C["ActionBarBinds"] or {}
     local specTables = {}
     for _, buttons in pairs(binds["Specialisations"] or {}) do specTables[#specTables + 1] = buttons end
     for _, spec in ipairs(GSE.BindingSpecs()) do
@@ -1200,7 +1200,7 @@ showOverridePanel = function(editframe, specialization, loadout, rightContainer)
     -- A spec page: which buttons a talent loadout replaces (by row key).
     local marks
     if not loadout then
-        local layers = GSE_C["ActionBarBinds"] and GSE_C["ActionBarBinds"]["LoadOuts"]
+        local layers = GSE.GSE_C["ActionBarBinds"] and GSE.GSE_C["ActionBarBinds"]["LoadOuts"]
         marks = loadoutReplacements(layers and layers[specialization])
         if not next(marks) then marks = nil end
     end
@@ -1419,7 +1419,7 @@ showOverridePanel = function(editframe, specialization, loadout, rightContainer)
             end
         end
         if loadout and not next(scope) then
-            GSE_C["ActionBarBinds"]["LoadOuts"][specialization][loadout] = nil
+            GSE.GSE_C["ActionBarBinds"]["LoadOuts"][specialization][loadout] = nil
         end
 
         -- LoadOverrides reverts every live override before re-arming from the
@@ -1860,7 +1860,7 @@ showOverridePanel = function(editframe, specialization, loadout, rightContainer)
     local classname, classfile = "", nil
     if GetClassInfo then classname, classfile = GetClassInfo(classid) end
     local specname, specicon = specLabelFor(specialization, classname)
-    local classColour = GSEOptions.KEYWORD
+    local classColour = GSE.GSEOptions.KEYWORD
     if classfile and C_ClassColor and C_ClassColor.GetClassColor then
         local colour = C_ClassColor.GetClassColor(classfile)
         if colour and colour.GenerateHexColor then classColour = "|c" .. colour:GenerateHexColor() end

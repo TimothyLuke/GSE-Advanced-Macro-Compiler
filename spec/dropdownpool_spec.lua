@@ -80,7 +80,7 @@ describe("a pooled dropdown", function()
       "GSE_GUI/Editor.lua", "GSE_GUI/Editor_Keybind.lua", "GSE_GUI/Editor_Macro.lua",
       "GSE_GUI/Editor_Metadata.lua", "GSE_GUI/Editor_Tree.lua", "GSE_GUI/Editor_Variable.lua",
       "GSE_GUI/Export.lua", "GSE_GUI/Import.lua", "GSE_GUI/MacroCompare.lua",
-      "GSE_GUI/Transmission.lua", "GSE_GUI/Skin.lua", "GSE_Options/Options.lua",
+      "GSE_GUI/Transmission.lua", "GSE_GUI/Skin.lua", "GSE/Options/Options.lua",
     }
     for _, path in ipairs(files) do
       assert.is_nil(readSource(path):find("UIDropDownMenu_JustifyText", 1, true), path .. " justifies a dropdown itself")

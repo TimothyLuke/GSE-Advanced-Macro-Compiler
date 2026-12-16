@@ -6,8 +6,6 @@ GSE/Lib
 .release
 App/node_modules/
 node_modules/
-GSE_Utils/Lib
-GSE_Actionbar/Lib
 .DS_Store
 /.claude
 /.vscode

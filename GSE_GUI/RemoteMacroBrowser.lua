@@ -5,7 +5,7 @@ local function setup()
 local GSE = ns.GSE
 local Statics = GSE.Static
 local UI = GSE.UI
-local seOpts = GSEOptions and GSEOptions.frameLocations and GSEOptions.frameLocations.sequenceeditor or {}
+local seOpts = GSE.GSEOptions and GSE.GSEOptions.frameLocations and GSE.GSEOptions.frameLocations.sequenceeditor or {}
 local L = GSE.L
 
 local remoteFrame = UI:Create("Frame")

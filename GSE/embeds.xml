@@ -8,4 +8,5 @@
     <Script file="Lib\LibDataBroker-1.1\LibDataBroker-1.1.lua" />
     <Script file="Lib\WagoAnalytics\Shim.lua" />
     <Include file="Lib\LibQTip-2.0\LibQTip-2.0\Manifest.xml"/>
+    <Include file="Lib\LibDBCompartment\lib.xml"/>
 </Ui>

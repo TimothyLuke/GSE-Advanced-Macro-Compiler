@@ -1,8 +1,9 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
+-- GSE's Actionbar module: started by GSE.StartModule (API/Modules.lua), its
+-- files' setup queued on ns.deferred and run in TOC order.
+local ns = GSE.Module("Actionbar")
 
 local function setup()
-local GSE = ns.GSE
 local L = GSE.L
 
 -- ── The bars in WoW's Edit Mode ─────────────────────────────────────────────

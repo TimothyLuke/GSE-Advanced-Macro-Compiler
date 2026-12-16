@@ -474,7 +474,7 @@ local GSE_MODERN_CLASS_COLORS = {
 -- helpers) check this; the modern theme has two colour modes (ElvUI-style
 -- and normal-accent), so we have to step aside from both, not just one.
 -- Widget pooling kill switch, for reproducing and bisecting recycled-widget
--- bugs. Driven by `/gse widgetpool on|off` and stored in GSEOptions, so it
+-- bugs. Driven by `/gse widgetpool on|off` and stored in GSE.GSEOptions, so it
 -- survives a /reload -- which is what a soak test needs, and what the old
 -- `/run GSE_NoWidgetPool = true` could not do, being a loose global that had to
 -- be re-set every reload and appeared nowhere in the addon's own surface.
@@ -482,7 +482,7 @@ local GSE_MODERN_CLASS_COLORS = {
 -- Read through one helper so the two call sites -- banking on Release and
 -- handing out on Create -- cannot drift apart and leave the pool half-on.
 local function widgetPoolDisabled()
-    return GSEOptions and GSEOptions.NoWidgetPool == true
+    return GSE.GSEOptions and GSE.GSEOptions.NoWidgetPool == true
 end
 
 local function hasExternalSkinProvider()
@@ -5494,7 +5494,7 @@ local function createTreeGroup()
     -- text label sitting to the right of the checkbox), so the combined visual
     -- is centered horizontally and follows window resizes dynamically. The Y
     -- anchor is fixed at the bottom — tree expand/collapse never moves it.
-    -- Toggling this checkbox flips GSEOptions.filterList["All"] (the same
+    -- Toggling this checkbox flips GSE.GSEOptions.filterList["All"] (the same
     -- backing field as the "Show All Sequences in Editor" option), then asks
     -- all open editors to rebuild their trees.
     -- The tree's list ends as high above the window's bottom as the editor's
@@ -5529,7 +5529,7 @@ local function createTreeGroup()
     -- sequences' "All" (off) until a tab says otherwise (GSESetAllCheckbox).
     local allKey, allDefault = "All", false
     local function syncAllSeqCheckbox()
-        local val = GSEOptions and GSEOptions.filterList and GSEOptions.filterList[allKey]
+        local val = GSE.GSEOptions and GSE.GSEOptions.filterList and GSE.GSEOptions.filterList[allKey]
         if val == nil then val = allDefault end
         allSeqCheckbox:SetChecked(val and true or false)
         -- Re-measure on show in case the FontString hadn't computed its width
@@ -5537,9 +5537,9 @@ local function createTreeGroup()
         recenterCheckbox()
     end
     allSeqCheckbox:SetScript("OnClick", function(self)
-        if not GSEOptions then GSEOptions = {} end
-        if not GSEOptions.filterList then GSEOptions.filterList = {} end
-        GSEOptions.filterList[allKey] = self:GetChecked() and true or false
+        if not GSE.GSEOptions then GSE.GSEOptions = {} end
+        if not GSE.GSEOptions.filterList then GSE.GSEOptions.filterList = {} end
+        GSE.GSEOptions.filterList[allKey] = self:GetChecked() and true or false
         if GSE.GUI and GSE.GUI.RefreshOpenEditorTrees then
             GSE.GUI.RefreshOpenEditorTrees()
         end
@@ -5585,7 +5585,7 @@ local function createTreeGroup()
         syncAllSeqCheckbox()
     end
 
-    -- How the tree groups content (GSEOptions.editorTreeGrouping, read by
+    -- How the tree groups content (GSE.GSEOptions.editorTreeGrouping, read by
     -- Editor_Tree's ManageTree): by type, by class -- each class's sequences,
     -- variables and macros together -- or by the collection they came from.
     -- One click moves to the next, and every open editor redraws its tree.
@@ -5595,7 +5595,7 @@ local function createTreeGroup()
     groupingButton:SetSize(150, NAV_CHECKBOX_SIZE)  -- fits "Sort By Collection"
     groupingButton:SetPoint("BOTTOM", navContent, "BOTTOM", 0, NAV_ROW_BOTTOM + NAV_CHECKBOX_SIZE + NAV_STACK_GAP)
     local function currentGrouping()
-        local g = GSEOptions and GSEOptions.editorTreeGrouping
+        local g = GSE.GSEOptions and GSE.GSEOptions.editorTreeGrouping
         return GROUPING_LABEL[g] and g or "type"
     end
     local function syncGroupingButton()
@@ -5604,13 +5604,13 @@ local function createTreeGroup()
         groupingButton:SetText(string.format(L and L["Sort %s"] or "Sort %s", L and L[label] or label))
     end
     groupingButton:SetScript("OnClick", function()
-        if not GSEOptions then GSEOptions = {} end
+        if not GSE.GSEOptions then GSE.GSEOptions = {} end
         local now = currentGrouping()
         local nextOne = GROUPINGS[1]
         for i, g in ipairs(GROUPINGS) do
             if g == now then nextOne = GROUPINGS[(i % #GROUPINGS) + 1] end
         end
-        GSEOptions.editorTreeGrouping = nextOne
+        GSE.GSEOptions.editorTreeGrouping = nextOne
         syncGroupingButton()
         if GSE.GUI and GSE.GUI.RefreshOpenEditorTrees then
             GSE.GUI.RefreshOpenEditorTrees()
@@ -5633,7 +5633,7 @@ local function createTreeGroup()
     border:SetPoint("TOPLEFT",    frame, "TOPLEFT",    0, 0)
     border:SetPoint("BOTTOMRIGHT",frame, "BOTTOMRIGHT",0, 0)
 
-    local seOpts = GSEOptions and GSEOptions.frameLocations and GSEOptions.frameLocations.sequenceeditor
+    local seOpts = GSE.GSEOptions and GSE.GSEOptions.frameLocations and GSE.GSEOptions.frameLocations.sequenceeditor
     local navVisible = (seOpts and seOpts.navVisible ~= nil) and seOpts.navVisible or true
     -- Tucked away for a tab of the Editor that has no tree (Keybind, Import):
     -- hidden whatever the player chose, and back as they had it afterwards.
@@ -5782,7 +5782,7 @@ local function createTreeGroup()
 
     toggleNavWindow = function()
         navVisible = not navVisible
-        local opts = GSEOptions and GSEOptions.frameLocations and GSEOptions.frameLocations.sequenceeditor
+        local opts = GSE.GSEOptions and GSE.GSEOptions.frameLocations and GSE.GSEOptions.frameLocations.sequenceeditor
         if opts then opts.navVisible = navVisible end
         refreshNavWindow()
     end
@@ -7401,7 +7401,7 @@ function UI.CreateEditorSidePanel(editorFrame, contentFrame)
     local MIN_SIDE_WIDTH      = 120
 
     -- Persisted open/closed state (mirrors the tree's navVisible).
-    local seOpts = GSEOptions and GSEOptions.frameLocations and GSEOptions.frameLocations.sequenceeditor
+    local seOpts = GSE.GSEOptions and GSE.GSEOptions.frameLocations and GSE.GSEOptions.frameLocations.sequenceeditor
     local rightVisible = true
     if seOpts and seOpts.rightVisible ~= nil then rightVisible = seOpts.rightVisible end
 
@@ -7698,7 +7698,7 @@ function UI.CreateEditorSidePanel(editorFrame, contentFrame)
 
     toggleSideWindow = function()
         rightVisible = not rightVisible
-        local o = GSEOptions and GSEOptions.frameLocations and GSEOptions.frameLocations.sequenceeditor
+        local o = GSE.GSEOptions and GSE.GSEOptions.frameLocations and GSE.GSEOptions.frameLocations.sequenceeditor
         if o then o.rightVisible = rightVisible end
         updateRightChevron()
         if GSE.GUI and GSE.GUI.SyncTrees then GSE.GUI.SyncTrees() else refreshSideWindow() end

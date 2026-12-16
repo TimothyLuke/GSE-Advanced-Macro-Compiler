@@ -86,7 +86,7 @@ Statics.GSEString = "|cFFFFFFFFGS|r|cFF00FFFFE|r"
 Statics.StringReset = "|r"
 Statics.CoreLoadedMessage = "GSE-CoreLoaded"
 -- The GSE Action Bar module: shipped with GSE, off until turned on.
-Statics.ActionBarAddOn = "GSE_Actionbar"
+Statics.ActionBarModule = "Actionbar"
 -- What WoW's Key Bindings call the GSE Action Bar's sections, one per bar
 -- (its Bindings.xml). WoW reads them as the bar loads, before the bar's own
 -- code has run, so GSE sets them.
@@ -440,7 +440,7 @@ Statics.ReversePriority = "ReversePriority"
 Statics.Random = "Random"
 
 -- Statics.PrintKeyModifiers (the modifier-key debug snippet injected into
--- generated macros when GSEOptions.DebugPrintModConditionsOnKeyPress is set)
+-- generated macros when GSE.GSEOptions.DebugPrintModConditionsOnKeyPress is set)
 -- is defined once, lower in this file. The earlier duplicate definition was
 -- removed for release; both copies were identical in effect.
 
@@ -453,7 +453,7 @@ Statics.StringFormatEscapes = {
 }
 
 -- Manual-reset snippet, in two forms. This is secure-environment code stamped
--- onto the button at build time, so it cannot read GSEOptions when it runs —
+-- onto the button at build time, so it cannot read GSE.GSEOptions when it runs —
 -- which form to use is chosen in GSE.GetMacroResetImplementation while still in
 -- normal Lua.
 --
@@ -467,7 +467,7 @@ if %s then
 end
 ]]
 
--- Opt-in via GSEOptions.AnnounceMacroReset — useful when you are working out
+-- Opt-in via GSE.GSEOptions.AnnounceMacroReset — useful when you are working out
 -- whether a reset binding is firing at all.
 Statics.MacroResetSkeletonAnnounced =
     [[

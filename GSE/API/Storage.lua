@@ -6,16 +6,16 @@ local L = GSE.L
 local GNOME = "Storage"
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- GSEStore: where GSE content lives at rest
+-- GSE.GSEStore: where GSE content lives at rest
 -- ─────────────────────────────────────────────────────────────────────────────
 --
 -- Kept at the top of Storage.lua because this file owns the SavedVariables.
 -- Everything else reaches content through GSE.Store(kind) and never names a
 -- SavedVariable, so the layout changes here and nowhere else.
 --
--- At rest there is one SavedVariable, GSEStore, keyed by identity:
+-- At rest there is one SavedVariable, GSE.GSEStore, keyed by identity:
 --
---   GSEStore = { v = 1,
+--   GSE.GSEStore = { v = 1,
 --     sequence = { [classid] = { [id] = envelope } },
 --     variable = { [classid] = { [id] = envelope } },
 --     macro    = { [classid] = { [id] = envelope } } }
@@ -23,11 +23,11 @@ local GNOME = "Storage"
 --   envelope = { Name, Body, PlatformID, Author,       -- every kind
 --                Scope }                                -- macros
 --
---   GSEStore.character[GUID] = { Label, ClassID, Macros = { [macroId] = slot } }
+--   GSE.GSEStore.character[GUID] = { Label, ClassID, Macros = { [macroId] = slot } }
 --     -- which character macros each character holds (see "Characters")
 --
---   GSEStore.alias[oldId] = newId      -- where a sequence moved (see "Sequences")
---   GSEStore.mergedNames[classid][name] = id
+--   GSE.GSEStore.alias[oldId] = newId      -- where a sequence moved (see "Sequences")
+--   GSE.GSEStore.mergedNames[classid][name] = id
 --                                      -- a legacy name folded into the sequence
 --                                      -- that shares its PlatformID (migrateLegacy)
 --
@@ -39,23 +39,23 @@ local GNOME = "Storage"
 -- always record where an element lives and what it is called, even for a
 -- protected element whose Body it cannot re-encode.
 --
--- Sequences are worked on in GSEStore itself, by id: GSE.Library[classid][id]
+-- Sequences are worked on in GSE.GSEStore itself, by id: GSE.Library[classid][id]
 -- holds the decoded sequence and the envelope holds its Name, which is a
 -- label and nothing else. See "Sequences" below.
 --
 -- Variables and macros still go through WORKING VIEWS in the shapes the rest
 -- of the Mod has always used: variable[name] = Body, macro[name] = node plus
 -- per-character buckets macro[charKey][name], and their PlatformID sidecars.
--- They are rebuilt from GSEStore once per session and never saved. At
+-- They are rebuilt from GSE.GSEStore once per session and never saved. At
 -- PLAYER_LOGOUT -- which fires before WoW writes SavedVariables, on /reload
 -- and on exit alike -- reconcileStore() folds them back into envelopes.
 --
 -- Migration: the first load of this build finds the old SavedVariables
--- (GSESequences, GSEVariables, GSEMacros and the *PlatformIDs sidecars) and
+-- (GSE.GSESequences, GSE.GSEVariables, GSE.GSEMacros and the *PlatformIDs sidecars) and
 -- moves them in. They stay declared in the TOC -- WoW only loads names the TOC
 -- declares, so dropping them would leave nothing to migrate from -- and are
 -- set to nil afterwards so they drop out of the file. It runs whenever any of
--- them is non-nil, not only once: GSEStore entries always win.
+-- them is non-nil, not only once: GSE.GSEStore entries always win.
 --
 -- Where things land: sequences keep their class. EVERY macro and variable
 -- goes to class 0 (global); an author moves one to a class or spec by editing
@@ -154,10 +154,10 @@ end
 
 -- ── Characters ──────────────────────────────────────────────────────────────
 --
--- A character macro lives in GSEStore.macro like any other; which characters
+-- A character macro lives in GSE.GSEStore.macro like any other; which characters
 -- hold it lives on the CHARACTER:
 --
---   GSEStore.character[GUID] = { Label, ClassID, Macros = { [macroId] = slot } }
+--   GSE.GSEStore.character[GUID] = { Label, ClassID, Macros = { [macroId] = slot } }
 --
 -- so "what does this character have" is one lookup, and a character that is
 -- gone is one record to remove. Label is display only. ClassID is learned the
@@ -270,13 +270,13 @@ end
 
 -- Move whatever the old SavedVariables hold into the store.
 --
--- The old tables WIN over anything already in GSEStore, because of how they
+-- The old tables WIN over anything already in GSE.GSEStore, because of how they
 -- can come to exist alongside it. This build clears them at load and again at
 -- every logout, so once it has run they are only ever present because
 -- something wrote them while WoW was closed -- the Companion's Mode B, or its
 -- PlatformID write-back. That is newer intent than the store. On a genuine
 -- first run the store is empty, so there is nothing to conflict with. (A
--- downgrade cannot leave both either: an older Mod does not declare GSEStore,
+-- downgrade cannot leave both either: an older Mod does not declare GSE.GSEStore,
 -- so WoW drops it from the file on the next save.)
 --
 -- A legacy entry matches an envelope by PlatformID, or by name in the same
@@ -305,12 +305,12 @@ local function upsert(store, kind, classid, name, fields, match)
 end
 
 local function migrateLegacy(store)
-    local seqs  = _G[LEGACY.sequence]
-    local vars  = _G[LEGACY.variable]
-    local macs  = _G[LEGACY.macro]
-    local sPid  = type(_G[LEGACY.sequencePid]) == "table" and _G[LEGACY.sequencePid] or {}
-    local vPid  = type(_G[LEGACY.variablePid]) == "table" and _G[LEGACY.variablePid] or {}
-    local mPid  = type(_G[LEGACY.macroPid]) == "table" and _G[LEGACY.macroPid] or {}
+    local seqs  = GSE[LEGACY.sequence]
+    local vars  = GSE[LEGACY.variable]
+    local macs  = GSE[LEGACY.macro]
+    local sPid  = type(GSE[LEGACY.sequencePid]) == "table" and GSE[LEGACY.sequencePid] or {}
+    local vPid  = type(GSE[LEGACY.variablePid]) == "table" and GSE[LEGACY.variablePid] or {}
+    local mPid  = type(GSE[LEGACY.macroPid]) == "table" and GSE[LEGACY.macroPid] or {}
 
     if type(seqs) == "table" then
         -- One GSE.Tools sequence could sit in the legacy tables twice, under
@@ -384,12 +384,12 @@ local function migrateLegacy(store)
         for _, d in ipairs(drop) do store.macro[d[1]][d[2]] = nil end
     end
 
-    for _, global in pairs(LEGACY) do _G[global] = nil end
+    for _, global in pairs(LEGACY) do GSE[global] = nil end
 end
 
 -- ── Sequences ───────────────────────────────────────────────────────────────
 --
--- A sequence is GSEStore.sequence[classid][id] = { Name, Body, PlatformID,
+-- A sequence is GSE.GSEStore.sequence[classid][id] = { Name, Body, PlatformID,
 -- Author }, and GSE.Library[classid][id] is its decoded form. Everything that
 -- refers to a sequence holds its id. Name is what the user sees and types; the
 -- only way from a name to a sequence is FindSequenceId, which is for input --
@@ -398,14 +398,14 @@ end
 -- An id never changes during a session. A sequence made in game gets a local
 -- id at once; when it has a PlatformID the next load moves it there
 -- (settleSequenceIds) before anything is built from it, and records the move
--- in GSEStore.alias. Keybinds and overrides live in each character's own
--- GSE_C, which cannot be rewritten while that character is logged out, so they
+-- in GSE.GSEStore.alias. Keybinds and overrides live in each character's own
+-- GSE.GSE_C, which cannot be rewritten while that character is logged out, so they
 -- are resolved through the alias when they are next read (ResolveSequenceId).
 
 local NAMES = {}   -- [classid][name] = id: the label index
 
 local function seqEnvs(classid)
-    return bucket(GSEStore, "sequence", classid)
+    return bucket(GSE.GSEStore, "sequence", classid)
 end
 
 -- Move each sequence that has a PlatformID off its local id.
@@ -438,9 +438,9 @@ end
 indexSequenceNames = function()
     -- A sequence's button is named by its id; the GSES<n> handles an earlier
     -- build kept here are gone.
-    GSEStore.button, GSEStore.nextButton = nil, nil
+    GSE.GSEStore.button, GSE.GSEStore.nextButton = nil, nil
     NAMES = {}
-    for classid, envs in pairs(GSEStore.sequence) do
+    for classid, envs in pairs(GSE.GSEStore.sequence) do
         local names = {}
         NAMES[classid] = names
         for id, env in pairs(envs) do
@@ -454,15 +454,15 @@ indexSequenceNames = function()
 end
 
 local function ensureStore()
-    if type(GSEStore) ~= "table" or GSEStore.v == nil or not VIEWS then GSE.LoadStore() end
+    if type(GSE.GSEStore) ~= "table" or GSE.GSEStore.v == nil or not VIEWS then GSE.LoadStore() end
 end
 
 --- The id a stored id now goes by: itself, or where it moved to.
 function GSE.ResolveSequenceId(id)
     ensureStore()
     local seen = 0
-    while type(id) == "string" and GSEStore.alias[id] and seen < 8 do
-        id, seen = GSEStore.alias[id], seen + 1
+    while type(id) == "string" and GSE.GSEStore.alias[id] and seen < 8 do
+        id, seen = GSE.GSEStore.alias[id], seen + 1
     end
     return id
 end
@@ -474,12 +474,12 @@ function GSE.SequenceEnvelope(id, classid)
     id = GSE.ResolveSequenceId(id)
     if id == nil then return nil end
     if classid ~= nil then
-        local envs = GSEStore.sequence[classid]
+        local envs = GSE.GSEStore.sequence[classid]
         local env = envs and envs[id]
         if env then return env, classid end
         return nil
     end
-    for c, envs in pairs(GSEStore.sequence) do
+    for c, envs in pairs(GSE.GSEStore.sequence) do
         if envs[id] then return envs[id], c end
     end
 end
@@ -487,7 +487,7 @@ end
 --- Every stored sequence of a class: { [id] = envelope }. Read only.
 function GSE.SequenceEnvelopes(classid)
     ensureStore()
-    return GSEStore.sequence[classid] or {}
+    return GSE.GSEStore.sequence[classid] or {}
 end
 
 --- The id and class of the sequence carrying a PlatformID: the one stored
@@ -497,7 +497,7 @@ function GSE.SequenceIdByPlatformID(pid)
     if type(pid) ~= "string" or pid == "" then return nil end
     local env, c = GSE.SequenceEnvelope(pid)
     if env then return GSE.ResolveSequenceId(pid), c end
-    local classid, id = findByPid(GSEStore, "sequence", pid)
+    local classid, id = findByPid(GSE.GSEStore, "sequence", pid)
     return id, classid
 end
 
@@ -507,7 +507,7 @@ end
 function GSE.StoredElementId(kind, name)
     ensureStore()
     local fallback
-    for _, envs in pairs(GSEStore[kind] or {}) do
+    for _, envs in pairs(GSE.GSEStore[kind] or {}) do
         for id, env in pairs(envs) do
             if env.Name == name then
                 if kind ~= "macro" or env.Scope ~= "character" then return id end
@@ -521,7 +521,7 @@ end
 --- A stored variable's or macro's name, by id.
 function GSE.StoredElementName(kind, id)
     ensureStore()
-    for _, envs in pairs(GSEStore[kind] or {}) do
+    for _, envs in pairs(GSE.GSEStore[kind] or {}) do
         if envs[id] then return envs[id].Name end
     end
 end
@@ -603,12 +603,12 @@ end
 --- Bring this character's keybinds and action-bar overrides up to date: each
 --- names the sequence it runs by id. Older builds stored the sequence's name,
 --- and a sequence that has since moved to its PlatformID is still held under
---- its old id (GSE_C is per character, so it cannot be rewritten while the
+--- its old id (GSE.GSE_C is per character, so it cannot be rewritten while the
 --- character is logged out). Once per login, before anything is bound. A
 --- reference to nothing that exists is left as it is: it binds nothing, as
 --- before.
 function GSE.UpdateCharacterSequenceRefs()
-    if type(GSE_C) ~= "table" then return end
+    if type(GSE.GSE_C) ~= "table" then return end
     local function toId(v)
         if type(v) ~= "string" or v == "" then return v end
         local resolved = GSE.ResolveSequenceId(v)
@@ -626,7 +626,7 @@ function GSE.UpdateCharacterSequenceRefs()
             if type(bind) == "table" then bind.Sequence = toId(bind.Sequence) end
         end
     end
-    for _, spec in pairs(type(GSE_C.KeyBindings) == "table" and GSE_C.KeyBindings or {}) do
+    for _, spec in pairs(type(GSE.GSE_C.KeyBindings) == "table" and GSE.GSE_C.KeyBindings or {}) do
         if type(spec) == "table" then
             fixBinds(spec)
             for _, loadout in pairs(type(spec.LoadOuts) == "table" and spec.LoadOuts or {}) do
@@ -634,7 +634,7 @@ function GSE.UpdateCharacterSequenceRefs()
             end
         end
     end
-    local ab = type(GSE_C.ActionBarBinds) == "table" and GSE_C.ActionBarBinds or {}
+    local ab = type(GSE.GSE_C.ActionBarBinds) == "table" and GSE.GSE_C.ActionBarBinds or {}
     for _, buttons in pairs(type(ab.Specialisations) == "table" and ab.Specialisations or {}) do
         if type(buttons) == "table" then fixOverrides(buttons) end
     end
@@ -655,7 +655,7 @@ function GSE.StoredElementClass(kind, name)
     ensureStore()
     local id = kind == "variable" and INDEX.variable[name] or (kind == "macro" and INDEX.macroAccount[name])
     if not id then return nil end
-    for classid, envs in pairs(GSEStore[kind] or {}) do
+    for classid, envs in pairs(GSE.GSEStore[kind] or {}) do
         if envs[id] then return classid end
     end
 end
@@ -678,7 +678,7 @@ end
 --- turning a binding that still holds a name into an id.
 function GSE.MergedSequenceId(name)
     ensureStore()
-    local merged = GSEStore.mergedNames
+    local merged = GSE.GSEStore.mergedNames
     if type(merged) ~= "table" or type(name) ~= "string" then return nil end
     local cur = GSE.GetCurrentClassID and GSE.GetCurrentClassID()
     local order = { 0 }
@@ -710,7 +710,7 @@ function GSE.FindSequenceId(name, classid, everywhere)
     end
     for _, c in ipairs(order) do
         local id = NAMES[c] and NAMES[c][name]
-        if id and GSEStore.sequence[c] and GSEStore.sequence[c][id] then return id, c end
+        if id and GSE.GSEStore.sequence[c] and GSE.GSEStore.sequence[c][id] then return id, c end
     end
 end
 
@@ -721,7 +721,7 @@ function GSE.PutSequenceBody(classid, id, name, body)
     ensureStore()
     local env, from = GSE.SequenceEnvelope(id)
     if env and from ~= classid then
-        GSEStore.sequence[from][id] = nil
+        GSE.GSEStore.sequence[from][id] = nil
         if NAMES[from] and NAMES[from][env.Name] == id then NAMES[from][env.Name] = nil end
     end
     env = env or {}
@@ -749,7 +749,7 @@ end
 --- Forget a stored sequence.
 function GSE.RemoveSequence(classid, id)
     ensureStore()
-    local envs = GSEStore.sequence[classid]
+    local envs = GSE.GSEStore.sequence[classid]
     local env = envs and envs[id]
     if not env then return end
     envs[id] = nil
@@ -1150,12 +1150,12 @@ local function reconcileMacros(store, views, index, seen)
     end
 end
 
---- Fold the working views back into GSEStore. Called at PLAYER_LOGOUT, before
+--- Fold the working views back into GSE.GSEStore. Called at PLAYER_LOGOUT, before
 -- WoW writes SavedVariables. Safe to call at any time; does nothing before the
 -- views exist.
 function GSE.ReconcileStore()
     if not VIEWS then return end
-    local store = GSEStore
+    local store = GSE.GSEStore
     -- Sequences are not here: they are edited in the store directly.
     local seenVar, seenMac = {}, {}
     reconcileVariables(store, VIEWS, INDEX, seenVar)
@@ -1164,28 +1164,28 @@ function GSE.ReconcileStore()
     dropUnseen(store, "macro", seenMac, INDEX.shadowed)
     -- The legacy globals were cleared at load; make sure nothing recreated one
     -- during the session, or it would be written back beside the store.
-    for _, global in pairs(LEGACY) do _G[global] = nil end
+    for _, global in pairs(LEGACY) do GSE[global] = nil end
 end
 
 --- Load (and if needed migrate) the store and build this session's views.
 function GSE.LoadStore()
-    if type(GSEStore) ~= "table" or GSEStore.v == nil then
-        GSEStore = { v = STORE_VERSION, sequence = {}, variable = {}, macro = {} }
+    if type(GSE.GSEStore) ~= "table" or GSE.GSEStore.v == nil then
+        GSE.GSEStore = { v = STORE_VERSION, sequence = {}, variable = {}, macro = {} }
     end
     for _, kind in ipairs(KINDS) do
-        if type(GSEStore[kind]) ~= "table" then GSEStore[kind] = {} end
+        if type(GSE.GSEStore[kind]) ~= "table" then GSE.GSEStore[kind] = {} end
     end
-    if type(GSEStore.character) ~= "table" then GSEStore.character = {} end
+    if type(GSE.GSEStore.character) ~= "table" then GSE.GSEStore.character = {} end
     local legacyPresent = false
     for _, global in pairs(LEGACY) do
-        if _G[global] ~= nil then legacyPresent = true end
+        if GSE[global] ~= nil then legacyPresent = true end
     end
-    if legacyPresent then migrateLegacy(GSEStore) end
-    if type(GSEStore.alias) ~= "table" then GSEStore.alias = {} end
-    settleSequenceIds(GSEStore)
-    fileElementsByScope(GSEStore)
+    if legacyPresent then migrateLegacy(GSE.GSEStore) end
+    if type(GSE.GSEStore.alias) ~= "table" then GSE.GSEStore.alias = {} end
+    settleSequenceIds(GSE.GSEStore)
+    fileElementsByScope(GSE.GSEStore)
     indexSequenceNames()
-    VIEWS, INDEX = buildViews(GSEStore)
+    VIEWS, INDEX = buildViews(GSE.GSEStore)
 end
 
 --- The working view for a kind of content. See the block comment above.
@@ -1242,7 +1242,7 @@ function GSE.SetStoredPlatformID(kind, name, pid, classid)
     if holder ~= nil and holder ~= id then return false end
     -- The envelope carries it from now on; the element moves to it at the
     -- next load (settleSequenceIds), never mid-session.
-    GSEStore.sequence[c][id].PlatformID = pid
+    GSE.GSEStore.sequence[c][id].PlatformID = pid
     local lib = GSE.Library and GSE.Library[c] and GSE.Library[c][id]
     if type(lib) == "table" then
         -- The loaded copy, so the editor shows the id without a /reload.
@@ -1468,9 +1468,9 @@ local function safeGetSpellInfo(spellIdentifier)
     if spellIdentifier == nil or spellIdentifier == "" then return nil end
     local info = GSE.GetSpellInfo(spellIdentifier)
     if info then return info end
-    if type(spellIdentifier) == "string" and not tonumber(spellIdentifier) and type(GSESpellCache) == "table" then
+    if type(spellIdentifier) == "string" and not tonumber(spellIdentifier) and type(GSE.GSESpellCache) == "table" then
         local locale = GetLocale and GetLocale() or "enUS"
-        local cachedID = GSESpellCache[locale] and GSESpellCache[locale][spellIdentifier]
+        local cachedID = GSE.GSESpellCache[locale] and GSE.GSESpellCache[locale][spellIdentifier]
         if cachedID then return GSE.GetSpellInfo(cachedID) end
     end
     return nil
@@ -1586,7 +1586,7 @@ function GSE.StampOriginKey(sequence, name)
     return true
 end
 
---- GSERepackQueue -- what GSE asks the Companion to re-seal on its behalf.
+--- GSE.GSERepackQueue -- what GSE asks the Companion to re-seal on its behalf.
 --
 -- The addon does not produce packed envelopes (see GSE.IsPackedBlob), so when
 -- protected content genuinely needs one written it says so here and the
@@ -1606,13 +1606,13 @@ end
 
 function GSE.QueueRepack(contentType, classid, name, obj, reason)
     if GSE.isEmpty(name) then return false end
-    if type(GSERepackQueue) ~= "table" then GSERepackQueue = {} end
+    if type(GSE.GSERepackQueue) ~= "table" then GSE.GSERepackQueue = {} end
     local meta = (type(obj) == "table" and obj.MetaData) or {}
     local key = repackKey(contentType, classid, name)
     -- Keep the first sighting's timestamp; this is a standing request, and a
     -- fresh stamp on every login would make it look perpetually new.
-    local existing = GSERepackQueue[key]
-    GSERepackQueue[key] = {
+    local existing = GSE.GSERepackQueue[key]
+    GSE.GSERepackQueue[key] = {
         t = contentType,
         classid = classid,
         name = name,
@@ -1627,8 +1627,8 @@ function GSE.QueueRepack(contentType, classid, name, obj, reason)
 end
 
 function GSE.ClearRepackRequest(contentType, classid, name)
-    if type(GSERepackQueue) ~= "table" then return end
-    GSERepackQueue[repackKey(contentType, classid, name)] = nil
+    if type(GSE.GSERepackQueue) ~= "table" then return end
+    GSE.GSERepackQueue[repackKey(contentType, classid, name)] = nil
 end
 
 --- Called on every load, whatever else happens to the record.
@@ -1705,7 +1705,7 @@ local function loadOneSequence(classid, id)
     local ok, err = pcall(function()
         local _, decoded = GSE.DecodeMessage(body)
         local seq = type(decoded) == "table" and decoded[2] or nil
-        -- A locally-edited copy lives in GSEDeltas; the stored blob is only
+        -- A locally-edited copy lives in GSE.GSEDeltas; the stored blob is only
         -- its base. Prefer the reconstruction or the edit is lost the first
         -- time this class is loaded lazily.
         local forked = GSE.ApplyStoredDeltaFork and GSE.ApplyStoredDeltaFork(seq, body)
@@ -1744,7 +1744,7 @@ local function loadOneSequence(classid, id)
     end
 end
 
---- Decompress a single class from GSEStore into GSE.Library (internal).
+--- Decompress a single class from GSE.GSEStore into GSE.Library (internal).
 local function loadOneClass(classid)
     if GSE.LoadedClasses[classid] then return end
     GSE.LoadedClasses[classid] = true
@@ -1829,7 +1829,7 @@ end
 
 --- Delete a variable from local storage by name. Single canonical
 -- helper for both UI and OOC-queue callers ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â each was previously
--- inlining `GSEVariables[k] = nil` etc., which made it easy to forget
+-- inlining `GSE.GSEVariables[k] = nil` etc., which made it easy to forget
 -- the sidecar tables (GSE.V cache, Companion PlatformID sidecar) and
 -- left orphans behind that the next sync had to clean up.
 function GSE.DeleteVariable(name)
@@ -1847,7 +1847,7 @@ function GSE.DeleteVariable(name)
 end
 
 --- Delete a macro from local storage by name. Handles both account-
--- level (GSEMacros[name]) and character-level (GSEMacros["char-realm"]
+-- level (GSE.GSEMacros[name]) and character-level (GSE.GSEMacros["char-realm"]
 -- [name]) storage; clears whichever holds the entry.
 function GSE.DeleteMacro(name)
     if not name or name == "" then return end
@@ -1878,9 +1878,9 @@ function GSE.DeleteSequence(classid, id)
     -- Remove any actionbar overrides and keybinds that run this sequence (they
     -- hold its id; see GSE.UpdateCharacterSequenceRefs).
     local overrideChanged = false
-    if not GSE.isEmpty(GSE_C["ActionBarBinds"]) then
-        if not GSE.isEmpty(GSE_C["ActionBarBinds"]["Specialisations"]) then
-            for _, buttons in pairs(GSE_C["ActionBarBinds"]["Specialisations"]) do
+    if not GSE.isEmpty(GSE.GSE_C["ActionBarBinds"]) then
+        if not GSE.isEmpty(GSE.GSE_C["ActionBarBinds"]["Specialisations"]) then
+            for _, buttons in pairs(GSE.GSE_C["ActionBarBinds"]["Specialisations"]) do
                 local toDelete = {}
                 for buttonName, bind in pairs(buttons) do
                     if bind.Sequence == id then
@@ -1893,8 +1893,8 @@ function GSE.DeleteSequence(classid, id)
                 end
             end
         end
-        if not GSE.isEmpty(GSE_C["ActionBarBinds"]["LoadOuts"]) then
-            for _, loadouts in pairs(GSE_C["ActionBarBinds"]["LoadOuts"]) do
+        if not GSE.isEmpty(GSE.GSE_C["ActionBarBinds"]["LoadOuts"]) then
+            for _, loadouts in pairs(GSE.GSE_C["ActionBarBinds"]["LoadOuts"]) do
                 for _, buttons in pairs(loadouts) do
                     local toDelete = {}
                     for buttonName, bind in pairs(buttons) do
@@ -1912,7 +1912,7 @@ function GSE.DeleteSequence(classid, id)
     end
     -- And from every shared profile, whichever class or spec it is for.
     local profileBindsChanged = false
-    for _, byClass in pairs(type(GSEStore.profile) == "table" and GSEStore.profile or {}) do
+    for _, byClass in pairs(type(GSE.GSEStore.profile) == "table" and GSE.GSEStore.profile or {}) do
         for _, p in pairs(type(byClass) == "table" and byClass or {}) do
             for key, seq in pairs(type(p.KeyBindings) == "table" and p.KeyBindings or {}) do
                 if seq == id then p.KeyBindings[key] = nil; profileBindsChanged = true end
@@ -1935,8 +1935,8 @@ function GSE.DeleteSequence(classid, id)
     -- Remove any saved keybinds that reference this sequence. Only the saved
     -- entry: GSE binds no keys itself, so the key is whatever the player has
     -- on it now and is left alone.
-    if not GSE.isEmpty(GSE_C["KeyBindings"]) then
-        for _, specData in pairs(GSE_C["KeyBindings"]) do
+    if not GSE.isEmpty(GSE.GSE_C["KeyBindings"]) then
+        for _, specData in pairs(GSE.GSE_C["KeyBindings"]) do
             local toDelete = {}
             for key, seqName in pairs(specData) do
                 if key ~= "LoadOuts" and seqName == id then
@@ -2145,7 +2145,7 @@ function GSE.PerformMergeAction(action, classid, id, newSequence, newName)
 end
 
 --- Snapshot any WoW macros listed in sequence.MetaData.Dependencies.Macros to the
--- account-level GSEMacros store.  Called after saving/replacing a sequence so that
+-- account-level GSE.GSEMacros store.  Called after saving/replacing a sequence so that
 -- character-specific macros are preserved and available to other characters.
 function GSE.SnapshotDependentMacros(sequence)
     if not GetMacroIndexByName then return end          -- guard for unit-test context
@@ -2268,7 +2268,7 @@ function GSE.StoreEncodedSequence(name, encoded)
     if GSE.ForgetDeltaFork and not (GSE.IsPackedBlob and GSE.IsPackedBlob(encoded)) then
         local meta = seq.MetaData or {}
         local pid = meta.PlatformID or seq.PlatformID
-        if type(pid) == "string" and type(GSEDeltas) == "table" and GSEDeltas[pid] then
+        if type(pid) == "string" and type(GSE.GSEDeltas) == "table" and GSE.GSEDeltas[pid] then
             GSE.ForgetDeltaFork(pid)
         end
     end
@@ -2313,7 +2313,7 @@ end
 
 --- Rename a sequence in-place, preserving its PlatformID and all MetaData.
 -- Moves the data from the old key to the new key in both Library and
--- GSESequences, updates MetaData.Name, and removes the old entry.
+-- GSE.GSESequences, updates MetaData.Name, and removes the old entry.
 -- Does NOT wipe PlatformID — this is a rename, not a new-sequence creation.
 function GSE.RenameSequence(classid, id, newName, sequence)
     classid = tonumber(classid)
@@ -2536,7 +2536,7 @@ end
 -- load-order race where the compile reaches the reference before the variable is
 -- loaded. This __index resolves any stored-but-unloaded variable on demand:
 -- "load the dependency, don't report it missing". A genuinely-absent variable
--- (not in GSEVariables) still returns nil, so the real missing-variable
+-- (not in GSE.GSEVariables) still returns nil, so the real missing-variable
 -- detection in processAction is unchanged. __index fires only on a key miss;
 -- once loaded the key is set so there is no repeat cost, pairs() is unaffected,
 -- and dependency cycles terminate because loadOneVariable sets the key before
@@ -2556,7 +2556,7 @@ end
 
 --- Walk loaded Library entries to collect the set of variable names directly
 -- required by current sequences, then resolve the transitive closure by reading
--- each variable's stored Dependencies from GSEVariables.
+-- each variable's stored Dependencies from GSE.GSEVariables.
 -- Returns a set {name=true} of all needed variable names, or nil if any loaded
 -- sequence lacks dependency data (meaning we must fall back to loading everything).
 -- Must be self-contained: called before GSE_Utils is loaded.
@@ -2588,7 +2588,7 @@ local function collectNeededVariables()
     if needAll then return nil end
 
     -- BFS transitive resolution entirely within Storage.lua.
-    -- Reads each variable's stored Dependencies directly from GSEVariables.
+    -- Reads each variable's stored Dependencies directly from GSE.GSEVariables.
     local queue = {}
     for vname in pairs(needed) do
         table.insert(queue, vname)
@@ -2629,7 +2629,7 @@ local function listensToEvents(stored)
     return false
 end
 
---- Load the GSEVariables.
+--- Load the GSE.GSEVariables.
 -- If all loaded sequences carry dependency data, only the transitively required
 -- variables are compiled via loadstring().  Any sequence that pre-dates
 -- dependency tracking triggers a full load so nothing is silently missing.
@@ -2715,7 +2715,7 @@ GSE.VariableEventHandlers = GSE.VariableEventHandlers or {}
 --- Register one or more WoW events or internal messages as callbacks for a variable.
 -- Each event/message will call GSE.V[name] with (eventName, ...) when fired.
 -- Always unregisters any prior bindings for this variable first.
--- @param name string  The variable name (key in GSEVariables)
+-- @param name string  The variable name (key in GSE.GSEVariables)
 -- @param eventNames table  Array of event/message name strings
 function GSE.RegisterVariableEvents(name, eventNames)
     GSE.UnregisterVariableEvents(name)
@@ -3318,7 +3318,7 @@ function GSE.SetMacroLocation()
     local _, numCharacterMacros = GetNumMacros()
     local returnval
     returnval = 1
-    if numCharacterMacros >= GSE.GetMaxCharacterMacros() - 1 and GSEOptions.overflowPersonalMacros then
+    if numCharacterMacros >= GSE.GetMaxCharacterMacros() - 1 and GSE.GSEOptions.overflowPersonalMacros then
         returnval = nil
     end
     return returnval
@@ -3345,12 +3345,12 @@ function GSE.GetSequenceNames(Library)
     if not Library then
         Library = GSE.Library
     end
-    if GSE.isEmpty(GSEOptions.filterList) then
-        GSEOptions.filterList = {}
-        GSEOptions.filterList[Statics.Spec] = true
-        GSEOptions.filterList[Statics.Class] = true
-        GSEOptions.filterList[Statics.All] = false
-        GSEOptions.filterList[Statics.Global] = true
+    if GSE.isEmpty(GSE.GSEOptions.filterList) then
+        GSE.GSEOptions.filterList = {}
+        GSE.GSEOptions.filterList[Statics.Spec] = true
+        GSE.GSEOptions.filterList[Statics.Class] = true
+        GSE.GSEOptions.filterList[Statics.All] = false
+        GSE.GSEOptions.filterList[Statics.Global] = true
     end
     local currentClassID = GSE.GetCurrentClassID()
     -- A record with no MetaData or no SpecID still gets a key -- spec 0, the
@@ -3364,7 +3364,7 @@ function GSE.GetSequenceNames(Library)
     end
     local keyset = {}
     for k, _ in pairs(Library) do
-        if GSEOptions.filterList[Statics.All] or k == currentClassID then
+        if GSE.GSEOptions.filterList[Statics.All] or k == currentClassID then
             if k == currentClassID or k == 0 then
                 -- Library already loaded for these classes ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â full metadata available.
                 for i, j in pairs(Library[k]) do
@@ -3373,9 +3373,9 @@ function GSE.GetSequenceNames(Library)
                         disable = 1
                     end
                     local keyLabel = k .. "," .. specOf(j) .. "," .. i .. "," .. disable
-                    if k == currentClassID and GSEOptions.filterList["Class"] then
+                    if k == currentClassID and GSE.GSEOptions.filterList["Class"] then
                         keyset[keyLabel] = i
-                    elseif k == currentClassID and not GSEOptions.filterList["Class"] then
+                    elseif k == currentClassID and not GSE.GSEOptions.filterList["Class"] then
                         if specOf(j) == GSE.GetCurrentSpecID() or specOf(j) == currentClassID then
                             keyset[keyLabel] = i
                         end
@@ -3391,7 +3391,7 @@ function GSE.GetSequenceNames(Library)
                 end
             end
         else
-            if k == 0 and GSEOptions.filterList[Statics.Global] then
+            if k == 0 and GSE.GSEOptions.filterList[Statics.Global] then
                 for i, j in pairs(Library[k]) do
                     local disable = 0
                     if type(j) == "table" and j.DisableEditor then
@@ -3434,7 +3434,7 @@ function GSE.GetMacroIcon(classid, id)
         --@debug@
         GSE.PrintDebugMessage("No Macro Found. Possibly different spec for Sequence " .. sequenceIndex, GNOME)
         --@end-debug@
-        return GSEOptions.DefaultDisabledMacroIcon
+        return GSE.GSEOptions.DefaultDisabledMacroIcon
     end
 
     local sequence = GSE.Library[classid][id]
@@ -3442,7 +3442,7 @@ function GSE.GetMacroIcon(classid, id)
         --@debug@
         GSE.PrintDebugMessage("No Macro Found. Possibly different spec for Sequence " .. sequenceIndex, GNOME)
         --@end-debug@
-        return GSEOptions.DefaultDisabledMacroIcon
+        return GSE.GSEOptions.DefaultDisabledMacroIcon
     end
     if GSE.isEmpty(sequence.Icon) and GSE.isEmpty(iconid) then
         --@debug@
@@ -4194,7 +4194,7 @@ function GSE.UpdateIcon(self, reseticon)
                                     -- showActionBarLabel (default on) gates it; off
                                     -- writes an empty string so no label shows.
                                     _G[k].TextOverlayContainer.Count:SetText(
-                                        GSEOptions.showActionBarLabel ~= false and label or "")
+                                        GSE.GSEOptions.showActionBarLabel ~= false and label or "")
                                     _G[k].TextOverlayContainer.Count:SetTextScale(0.6)
                                 end
                             end
@@ -4253,11 +4253,11 @@ function GSE.GetMacroResetImplementation()
     local flagactive = false
 
     -- Extra null check just in case.
-    if GSE.isEmpty(GSEOptions.MacroResetModifiers) then
+    if GSE.isEmpty(GSE.GSEOptions.MacroResetModifiers) then
         GSE.resetMacroResetModifiers()
     end
 
-    for k, v in pairs(GSEOptions.MacroResetModifiers) do
+    for k, v in pairs(GSE.GSEOptions.MacroResetModifiers) do
         if v == true then
             flagactive = true
             if string.find(k, "Button") then
@@ -4269,10 +4269,10 @@ function GSE.GetMacroResetImplementation()
     end
     if flagactive then
         -- Chosen here, not in the snippet: the snippet runs in the secure
-        -- environment and cannot see GSEOptions. Changing the option therefore
+        -- environment and cannot see GSE.GSEOptions. Changing the option therefore
         -- needs the button rebuilding, which is why the setting prompts for a
         -- reload (same as the modifier-pause toggles).
-        local skeleton = GSEOptions.AnnounceMacroReset and Statics.MacroResetSkeletonAnnounced
+        local skeleton = GSE.GSEOptions.AnnounceMacroReset and Statics.MacroResetSkeletonAnnounced
             or Statics.MacroResetSkeleton
         returnstring = string.format(skeleton, table.concat(activemods, " and "))
     end
@@ -4747,13 +4747,13 @@ local function PCallCreateGSE3Button(spelllist, name, combatReset)
     gsebutton:SetAttribute("useOnKeyDown", false)
 
     -- Modifier-pause attributes. Read inside the secure OnClick handler
-    -- (cannot read GSEOptions directly from secure context) so re-stamp on
+    -- (cannot read GSE.GSEOptions directly from secure context) so re-stamp on
     -- every button (re)build to pick up option toggles. The reload prompt
     -- on the option's UI ensures fresh attribute values on next play
     -- session even though a live toggle won't take effect until reload.
-    gsebutton:SetAttribute("shiftpause", GSEOptions.ShiftPause and true or false)
-    gsebutton:SetAttribute("altpause",   GSEOptions.AltPause   and true or false)
-    gsebutton:SetAttribute("ctrlpause",  GSEOptions.CtrlPause  and true or false)
+    gsebutton:SetAttribute("shiftpause", GSE.GSEOptions.ShiftPause and true or false)
+    gsebutton:SetAttribute("altpause",   GSE.GSEOptions.AltPause   and true or false)
+    gsebutton:SetAttribute("ctrlpause",  GSE.GSEOptions.CtrlPause  and true or false)
 
     for k, v in pairs(spelllist[1]) do
         if k == "blockPath" then
@@ -4855,7 +4855,13 @@ end
 ]==]
 
     gsebutton:Execute(executestring)
-    if combatReset then
+    -- A rebuild keeps the step the button was on. When the new list is shorter
+    -- that step may be gone, and the click handler would error on every press
+    -- reading it, so such a button starts over.
+    local heldStep = tonumber(gsebutton:GetAttribute("step")) or 1
+    local heldIteration = tonumber(gsebutton:GetAttribute("iteration")) or 1
+    local stepGone = (heldIteration - 1) * SECURE_STEPS_PER_ITERATION + heldStep > #compressedsteps
+    if combatReset or stepGone then
         _G[name]:SetAttribute("step", 1)
         _G[name]:SetAttribute("iteration", 1)
     end
@@ -4913,7 +4919,7 @@ end
     self:SetAttribute('gseclickserial', gseclickserial + 1)
     self:CallMethod('UpdateIcon')
     ]=]
-    if GSEOptions.DebugPrintModConditionsOnKeyPress then
+    if GSE.GSEOptions.DebugPrintModConditionsOnKeyPress then
         clickexecution = Statics.PrintKeyModifiers .. clickexecution
     end
     if buttoncreate then
@@ -4924,6 +4930,10 @@ end
 
 --- Build GSE3 Executable Buttons
 function GSE.CreateGSE3Button(spelllist, name, combatReset, label)
+    if type(spelllist) == "table" and next(spelllist) == nil then
+        GSE.Print(string.format(L["%s has no content, so there is nothing to cast."], label or name), L["Sequence"])
+        return
+    end
     local status, err = pcall(PCallCreateGSE3Button, spelllist, name, combatReset)
     if err or not status then
         GSE.Print(
@@ -4979,11 +4989,11 @@ end
 -- records are missing it, and macros never had a timestamp at all
 -- before this release.
 --
--- Idempotent: gated by GSEOptions.LastUpdatedBackfill_v1, runs once,
+-- Idempotent: gated by GSE.GSEOptions.LastUpdatedBackfill_v1, runs once,
 -- writes only to entries where the field is missing. Safe to call from
 -- any post-load hook (we use PLAYER_ENTERING_WORLD).
 function GSE.BackfillLastUpdated()
-    if GSEOptions and GSEOptions.LastUpdatedBackfill_v1 then return end
+    if GSE.GSEOptions and GSE.GSEOptions.LastUpdatedBackfill_v1 then return end
     local now = GSE.GetTimestamp()
     local touched = 0
 
@@ -5010,7 +5020,7 @@ function GSE.BackfillLastUpdated()
         end
     end
 
-    -- Variables: flat shape, GSEVariables[name] is the variable table.
+    -- Variables: flat shape, GSE.GSEVariables[name] is the variable table.
     if GSE.Store("variable") then
         for _, v in pairs(GSE.Store("variable")) do
             if type(v) == "table" and not v.LastUpdated then
@@ -5020,8 +5030,8 @@ function GSE.BackfillLastUpdated()
         end
     end
 
-    -- Macros: GSEMacros has both global entries (GSEMacros[name]) and
-    -- character-scoped subtables (GSEMacros["char-realm"][name]). A
+    -- Macros: GSE.GSEMacros has both global entries (GSE.GSEMacros[name]) and
+    -- character-scoped subtables (GSE.GSEMacros["char-realm"][name]). A
     -- bucket vs node entry is distinguished by the presence of macro
     -- node fields (text/value/managed) on the value itself.
     if GSE.Store("macro") then
@@ -5045,8 +5055,8 @@ function GSE.BackfillLastUpdated()
         end
     end
 
-    if GSEOptions then
-        GSEOptions.LastUpdatedBackfill_v1 = true
+    if GSE.GSEOptions then
+        GSE.GSEOptions.LastUpdatedBackfill_v1 = true
     end
     if touched > 0 then
         --@debug@
@@ -5173,14 +5183,14 @@ function GSE.ImportMacro(node)
 end
 
 -- Should the macro editor translate/colour spell IDs <-> names live as the user
--- types? Driven by GSEOptions.DelayedSpellTranslations:
+-- types? Driven by GSE.GSEOptions.DelayedSpellTranslations:
 --   off (default) - yes, translate live as you type while editing.
 --   on            - no, always defer translation/colouring to focus-loss, which
 --                   reduces editor lag on older machines.
 -- When this returns false the editor still stores everything the user types; only
 -- the derived translation/colouring is deferred until the box loses focus.
 function GSE.ShouldTranslateLive()
-    return not (GSEOptions and GSEOptions.DelayedSpellTranslations)
+    return not (GSE.GSEOptions and GSE.GSEOptions.DelayedSpellTranslations)
 end
 
 function GSE.CompileMacroText(text, mode)
@@ -5325,7 +5335,7 @@ function GSE.ManageMacros()
             -- does not have -- and 0 is truthy. Tested as `if slot`, every miss
             -- went to GetMacroInfo(0), came back nil, and was deleted. That
             -- includes the character buckets themselves: this loop walks every
-            -- key in GSEMacros, "Name-Realm" is never a macro name, so each
+            -- key in GSE.GSEMacros, "Name-Realm" is never a macro name, so each
             -- bucket was dropped the moment it was created. The else branch
             -- below, which keeps tables, was written for exactly this case and
             -- could never be reached.

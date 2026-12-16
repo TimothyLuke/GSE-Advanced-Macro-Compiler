@@ -83,10 +83,10 @@ function showCompareWindow(id, classid, newsequence)
     C_Timer.After(0, compareWindowClosed)
   end
   compareframe:Hide()
-  if GSE.isEmpty(GSEOptions.DefaultImportAction) then
-    GSEOptions.DefaultImportAction = "MERGE"
+  if GSE.isEmpty(GSE.GSEOptions.DefaultImportAction) then
+    GSE.GSEOptions.DefaultImportAction = "MERGE"
   end
-  compareframe.ChosenAction = GSEOptions.DefaultImportAction
+  compareframe.ChosenAction = GSE.GSEOptions.DefaultImportAction
   compareframe.classid = classid
   compareframe.id = id
   compareframe.sequenceName = sequenceName
@@ -193,7 +193,7 @@ function showCompareWindow(id, classid, newsequence)
   )
   -- Compact: no room kept above the box for a label it does not have.
   if actionChoiceRadio.SetDropdownStyle then actionChoiceRadio:SetDropdownStyle(true) end
-  actionChoiceRadio:SetValue(GSEOptions.DefaultImportAction)
+  actionChoiceRadio:SetValue(GSE.GSEOptions.DefaultImportAction)
 
   actionLine:AddChild(actionChoiceRadio)
 

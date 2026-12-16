@@ -1,8 +1,5 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
 
-local function setup()
-local GSE = ns.GSE
 local Statics = GSE.Static
 local L = GSE.L
 
@@ -17,7 +14,7 @@ function GSE.ImportLegacyStorage(Library)
             end
         end
     end
-    GSELegacyLibraryBackup = GSELibrary
+    GSE.GSELegacyLibraryBackup = GSELibrary
     GSELibrary = nil
 end
 
@@ -120,7 +117,7 @@ function GSE.OOCAddSequenceToCollection(sequenceName, sequence, classid, id)
         if GSE.GUIShowCompareWindow then
             GSE.GUIShowCompareWindow(id, classid, sequence)
         else
-            GSE.PerformMergeAction(GSEOptions.DefaultImportAction, classid, id, sequence)
+            GSE.PerformMergeAction(GSE.GSEOptions.DefaultImportAction, classid, id, sequence)
         end
     else
         --@debug@
@@ -590,7 +587,7 @@ function GSE.ImportSerialisedSequence(importstring, forcereplace, skipDialogs, f
             for name, v in pairs(actiontable["Sequences"] or {}) do
                 if type(v) == "table" and v.GSEDeltaFork then
                     -- Fork shipped as { encrypted base + delta }: persist to
-                    -- GSEDeltas (opaque platformId key) + reconstruct in memory.
+                    -- GSE.GSEDeltas (opaque platformId key) + reconstruct in memory.
                     GSE.StoreDeltaFork(v)
                 elseif type(v) == "string" and v:sub(1, 7) == "!GSE3!+" then
                     -- Through the importer, not straight to the store: a
@@ -1416,7 +1413,7 @@ function GSE.IsAutoFixableSequenceIssue(issue)
 end
 
 --- Scans all sequences in GSE.Library for structural and content issues,
--- then checks GSESequences entries for valid encoding.
+-- then checks GSE.GSESequences entries for valid encoding.
 function GSE.ScanMacrosForErrors()
     GSE.Print(L["Scanning GSE.Library for structural and content issues..."])
     local totalIssues = 0
@@ -1474,7 +1471,7 @@ function GSE.ScanMacrosForErrors()
                     GSE.Print(
                         string.format(
                             L["To attempt automatic repair run: %s/gse fixsequence %d %s%s"],
-                            GSEOptions.CommandColour,
+                            GSE.GSEOptions.CommandColour,
                             classlibid,
                             seqname,
                             Statics.StringReset
@@ -1544,7 +1541,7 @@ function GSE.ScanMacrosForErrors()
                             L[
                                 "Macro found by the name %sWW%s. Rename this macro to a different name to be able to use it.  WOW has a hidden button called WW that is executed instead of this macro."
                             ],
-                            GSEOptions.CommandColour,
+                            GSE.GSEOptions.CommandColour,
                             Statics.StringReset
                         ),
                         "Error"
@@ -1555,7 +1552,7 @@ function GSE.ScanMacrosForErrors()
                             L[
                                 "Macro found by the name %sPVP%s. Rename this macro to a different name to be able to use it.  WOW has a global object called PVP that is referenced instead of this macro."
                             ],
-                            GSEOptions.CommandColour,
+                            GSE.GSEOptions.CommandColour,
                             Statics.StringReset
                         ),
                         "Error"
@@ -2052,7 +2049,7 @@ function GSE.PrintGnomeHelp()
     )
     GSE.Print(
         L["To get started "] ..
-            GSEOptions.CommandColour ..
+            GSE.GSEOptions.CommandColour ..
                 L[
                     "/gse|r will list any sequences available to your spec.  This will also add an in-game macro for each sequence available to your current spec to the macro interface."
                 ],
@@ -2060,7 +2057,7 @@ function GSE.PrintGnomeHelp()
     )
     GSE.Print(
         L["The command "] ..
-            GSEOptions.CommandColour ..
+            GSE.GSEOptions.CommandColour ..
                 L[
                 "/gse showspec|r will show your current Specialisation and the SPECID needed to tag any existing sequences."
                 ],
@@ -2068,7 +2065,7 @@ function GSE.PrintGnomeHelp()
     )
     GSE.Print(
         L["The command "] ..
-            GSEOptions.CommandColour ..
+            GSE.GSEOptions.CommandColour ..
                 L[
                     "/gse checksequencesforerrors|r will loop through your sequences and check for corrupt sequence versions.  This will then show how to correct these issues."
                 ],
@@ -2076,14 +2073,14 @@ function GSE.PrintGnomeHelp()
     )
     GSE.Print(
         L["The command "] ..
-            GSEOptions.CommandColour ..
+            GSE.GSEOptions.CommandColour ..
                 L[
                     "/gse clearincoming|r will abort any pending GSE Companion updates without importing them, and tell the Companion to prune them."
                 ],
         GNOME
     )
     GSE.Print(
-        GSEOptions.CommandColour ..
+        GSE.GSEOptions.CommandColour ..
             L[
                 "GSE registers additional subcommands of /gse: /gse iconscan and /gse spelliconreset and /gse saveallsequences (action-icon maintenance)."
             ],
@@ -2167,13 +2164,13 @@ function GSE:GSSlash(input)
     elseif command == "forceclean" then
         GSE.CleanMacroLibrary(true)
         if not InCombatLockdown() then
-            GSE_C["KeyBindings"] = {}
-            GSE_C["ActionBarBinds"] = {}
+            GSE.GSE_C["KeyBindings"] = {}
+            GSE.GSE_C["ActionBarBinds"] = {}
             -- This character's binds only: the shared profiles belong to every
             -- character of the class, so it leaves them, with none of its own.
-            GSE_C.ProfileOptOut = {}
+            GSE.GSE_C.ProfileOptOut = {}
             for _, spec in ipairs(GSE.BindingSpecs()) do
-                GSE_C.ProfileOptOut[spec.key] = true
+                GSE.GSE_C.ProfileOptOut[spec.key] = true
             end
             GSE.ReloadOverrides()
             if GSE.ReloadKeyBindings then GSE.ReloadKeyBindings() end
@@ -2284,15 +2281,15 @@ function GSE:GSSlash(input)
     -- Widget pool kill switch, for reproducing and bisecting recycled-
     -- widget bugs. Replaces `/run GSE_NoWidgetPool = true`: a loose
     -- global that had to be re-set after every /reload and existed
-    -- nowhere in the addon's own surface. Stored in GSEOptions so it
+    -- nowhere in the addon's own surface. Stored in GSE.GSEOptions so it
     -- survives a reload, which is what a soak test actually needs.
     -- ----------------------------------------------------------------
     elseif command == "widgetpool" then
         local arg = params[2] and string.lower(params[2]) or nil
-        if not GSEOptions then
+        if not GSE.GSEOptions then
             GSE.Print("Options are not loaded yet. Try again once you are in the world.")
         elseif arg == "on" or arg == "off" then
-            GSEOptions.NoWidgetPool = (arg == "off")
+            GSE.GSEOptions.NoWidgetPool = (arg == "off")
             GSE.Print(
                 "Widget pool " .. (arg == "off" and "DISABLED" or "enabled") ..
                 ". /reload for a clean pool state."
@@ -2300,7 +2297,7 @@ function GSE:GSSlash(input)
         else
             GSE.Print(
                 "Widget pool is " ..
-                (GSEOptions.NoWidgetPool and "DISABLED" or "enabled") ..
+                (GSE.GSEOptions.NoWidgetPool and "DISABLED" or "enabled") ..
                 ". Use /gse widgetpool on|off."
             )
         end
@@ -2309,10 +2306,10 @@ function GSE:GSSlash(input)
     -- Turning it off is the other half of bisecting a draw-path bug.
     elseif command == "layoutbatch" then
         local arg = params[2] and string.lower(params[2]) or nil
-        if not GSEOptions then
+        if not GSE.GSEOptions then
             GSE.Print("Options are not loaded yet. Try again once you are in the world.")
         elseif arg == "on" or arg == "off" then
-            GSEOptions.NoLayoutBatch = (arg == "off")
+            GSE.GSEOptions.NoLayoutBatch = (arg == "off")
             GSE.Print(
                 "Editor layout batching " .. (arg == "off" and "DISABLED" or "enabled") ..
                 ". Reopen the editor to apply."
@@ -2320,7 +2317,7 @@ function GSE:GSSlash(input)
         else
             GSE.Print(
                 "Editor layout batching is " ..
-                (GSEOptions.NoLayoutBatch and "DISABLED" or "enabled") ..
+                (GSE.GSEOptions.NoLayoutBatch and "DISABLED" or "enabled") ..
                 ". Use /gse layoutbatch on|off."
             )
         end
@@ -2355,8 +2352,8 @@ function GSE:GSSlash(input)
             --    Detect "restore is pending" via the saved open state
             --    AND a flag the restore sets after it runs. If pending,
             --    let the restore handle it.
-            local seOpts = GSEOptions and GSEOptions.frameLocations
-                and GSEOptions.frameLocations.sequenceeditor
+            local seOpts = GSE.GSEOptions and GSE.GSEOptions.frameLocations
+                and GSE.GSEOptions.frameLocations.sequenceeditor
             local restorePending = seOpts and seOpts.open
                 and not GSE.SequenceEditorRestoreFired
             if restorePending then
@@ -2376,31 +2373,31 @@ local colorTable = {}
 
 local tokens = IndentationLib.tokens
 
-colorTable[tokens.TOKEN_SPECIAL] = GSEOptions.WOWSHORTCUTS
-colorTable[tokens.TOKEN_KEYWORD] = GSEOptions.KEYWORD
-colorTable[tokens.TOKEN_UNKNOWN] = GSEOptions.UNKNOWN
-colorTable[tokens.TOKEN_COMMENT_SHORT] = GSEOptions.COMMENT
-colorTable[tokens.TOKEN_COMMENT_LONG] = GSEOptions.COMMENT
+colorTable[tokens.TOKEN_SPECIAL] = GSE.GSEOptions.WOWSHORTCUTS
+colorTable[tokens.TOKEN_KEYWORD] = GSE.GSEOptions.KEYWORD
+colorTable[tokens.TOKEN_UNKNOWN] = GSE.GSEOptions.UNKNOWN
+colorTable[tokens.TOKEN_COMMENT_SHORT] = GSE.GSEOptions.COMMENT
+colorTable[tokens.TOKEN_COMMENT_LONG] = GSE.GSEOptions.COMMENT
 
-local stringColor = GSEOptions.NormalColour
+local stringColor = GSE.GSEOptions.NormalColour
 colorTable[tokens.TOKEN_STRING] = stringColor
 colorTable[".."] = stringColor
 
-local tableColor = GSEOptions.CONCAT
+local tableColor = GSE.GSEOptions.CONCAT
 colorTable["..."] = tableColor
 colorTable["{"] = tableColor
 colorTable["}"] = tableColor
-colorTable["["] = GSEOptions.STRING
-colorTable["]"] = GSEOptions.STRING
+colorTable["["] = GSE.GSEOptions.STRING
+colorTable["]"] = GSE.GSEOptions.STRING
 
-local arithmeticColor = GSEOptions.NUMBER
+local arithmeticColor = GSE.GSEOptions.NUMBER
 colorTable[tokens.TOKEN_NUMBER] = arithmeticColor
 colorTable["+"] = arithmeticColor
 colorTable["-"] = arithmeticColor
 colorTable["/"] = arithmeticColor
 colorTable["*"] = arithmeticColor
 
-local logicColor1 = GSEOptions.EQUALS
+local logicColor1 = GSE.GSEOptions.EQUALS
 colorTable["=="] = logicColor1
 colorTable["<"] = logicColor1
 colorTable["<="] = logicColor1
@@ -2408,12 +2405,12 @@ colorTable[">"] = logicColor1
 colorTable[">="] = logicColor1
 colorTable["~="] = logicColor1
 
-local logicColor2 = GSEOptions.EQUALS
+local logicColor2 = GSE.GSEOptions.EQUALS
 colorTable["and"] = logicColor2
 colorTable["or"] = logicColor2
 colorTable["not"] = logicColor2
 
-local castColor = GSEOptions.UNKNOWN
+local castColor = GSE.GSEOptions.UNKNOWN
 colorTable["/cast"] = castColor
 
 colorTable[0] = "|r"
@@ -2520,7 +2517,7 @@ do
     -- right-click on an empty action button shows the sequence picker to assign one.
     local function gseEmptyButtonHandler(self, mousebutton, down)
         -- On unless turned off.
-        if GSEOptions.actionBarOverridePopup == false then return end
+        if GSE.GSEOptions.actionBarOverridePopup == false then return end
         if InCombatLockdown() then return end
         if mousebutton ~= "RightButton" then return end
         -- One right-click, one menu: OnClick and OnMouseUp both lead here
@@ -2667,7 +2664,7 @@ do
                 -- sequence was assigned from this menu (this character's),
                 -- beside the one it is in: ticking Default and Stealth is
                 -- done once, not on every button.
-                local last = type(GSE_C) == "table" and GSE_C.ActionBarMenuStates
+                local last = type(GSE.GSE_C) == "table" and GSE.GSE_C.ActionBarMenuStates
                 for _, k in ipairs(stateOrder) do
                     if type(last) == "table" and last[k] then toStates[k] = true end
                 end
@@ -2753,9 +2750,9 @@ do
                     end)
                 else
                     parent:CreateButton(iconText .. entry.name, function()
-                        if toStates and type(GSE_C) == "table" then
-                            GSE_C.ActionBarMenuStates = {}
-                            for _, k in ipairs(pickedStates()) do GSE_C.ActionBarMenuStates[k] = true end
+                        if toStates and type(GSE.GSE_C) == "table" then
+                            GSE.GSE_C.ActionBarMenuStates = {}
+                            for _, k in ipairs(pickedStates()) do GSE.GSE_C.ActionBarMenuStates[k] = true end
                         end
                         local written = GSE.CreateActionBarOverrides(buttonName, entryId,
                             toLoadout and "loadout" or "spec", pickedStates(), toLoadout and toLoadout.id)
@@ -3134,5 +3131,3 @@ do
 end
 
 GSE.Utils = true
-end
-table.insert(ns.deferred, setup)

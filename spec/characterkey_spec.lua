@@ -22,7 +22,7 @@ local function lift(e)
     assert(block, "character key block not found in CharacterFunctions.lua")
     -- 5.1's load takes a reader function, so loadstring there and load's env
     -- argument on 5.2+. Either way the chunk sees `e` as its globals, which is
-    -- what lets the test read back the GSEMacros the code assigns.
+    -- what lets the test read back the GSE.GSEMacros the code assigns.
     local chunk
     if loadstring then
         chunk = assert(loadstring(block))

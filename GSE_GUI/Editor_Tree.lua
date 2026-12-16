@@ -15,7 +15,7 @@ GSE.GUI.CONTENT_PADDING = 20
 local CONFIG_CONTENT_LEFT_PADDING = GSE.GUI.CONTENT_PADDING
 
 -- ── Tree grouping ───────────────────────────────────────────────────────────
--- GSEOptions.editorTreeGrouping: "type" (Sequences / Variables / Macros, the
+-- GSE.GSEOptions.editorTreeGrouping: "type" (Sequences / Variables / Macros, the
 -- default), "class" (each class holds its sequences, variables and macros
 -- together) or "collection" (what came through each collection). A grouped
 -- tree puts a group node on top whose value starts with GROUP_PREFIX, and
@@ -28,7 +28,7 @@ local GROUP_PREFIX = "GROUP:"
 local FOLDER_PREFIX = "FOLDER:"
 
 local function treeGrouping()
-    local g = GSEOptions and GSEOptions.editorTreeGrouping
+    local g = GSE.GSEOptions and GSE.GSEOptions.editorTreeGrouping
     if g == "class" or g == "collection" then return g end
     return "type"
 end
@@ -541,12 +541,12 @@ end
 GSE.GUI.ShowResourcesPopup = ShowResourcesPopup
 
 local function GetSequenceEditorOptions()
-    if not GSEOptions then return nil end
-    if GSE.isEmpty(GSEOptions.frameLocations) then GSEOptions.frameLocations = {} end
-    if GSE.isEmpty(GSEOptions.frameLocations.sequenceeditor) then
-        GSEOptions.frameLocations.sequenceeditor = {}
+    if not GSE.GSEOptions then return nil end
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations) then GSE.GSEOptions.frameLocations = {} end
+    if GSE.isEmpty(GSE.GSEOptions.frameLocations.sequenceeditor) then
+        GSE.GSEOptions.frameLocations.sequenceeditor = {}
     end
-    return GSEOptions.frameLocations.sequenceeditor
+    return GSE.GSEOptions.frameLocations.sequenceeditor
 end
 
 local function SequenceEditorPathExists(path)
@@ -652,7 +652,7 @@ end
 -- written as you click around, so forgetting means clearing every one of them
 -- -- leaving the per-class table behind would reopen on the next login exactly
 -- what the option asked to forget. Called from PLAYER_LOGOUT when
--- GSEOptions.forgetLastSequenceOnLogout is set; the state is still kept during
+-- GSE.GSEOptions.forgetLastSequenceOnLogout is set; the state is still kept during
 -- the session, so only the next login sees a fresh editor.
 function GSE.GUI.ForgetLastSequenceEditorNode()
     local opts = GetSequenceEditorOptions()
@@ -1567,7 +1567,7 @@ local function onClick_Sequences(editframe, container, group, unique, path, key,
         if seq and qStart then
             local before = headline:sub(1, qStart - 1):gsub("%s+$", "")
             local after = headline:sub(qEnd + 1):gsub("^%s+", "")
-            body = GSEOptions.CommandColour .. "Error" .. Statics.StringReset .. " " .. before
+            body = GSE.GSEOptions.CommandColour .. "Error" .. Statics.StringReset .. " " .. before
                 .. "\n|cFFFFFFFF" .. quoted .. "|r\n" .. after
         end
         for _, issue in ipairs(issues) do
@@ -1823,7 +1823,7 @@ local function onClick_Sequences(editframe, container, group, unique, path, key,
         local newVersionIndex = #editframe.Sequence.Versions
 
         -- Mirror the new version into the Library display cache so the tree shows
-        -- the node immediately, before any Save (GSESequences is only written on
+        -- the node immediately, before any Save (GSE.GSESequences is only written on
         -- explicit Save). Same approach as the version drag-reorder handler above.
         local numericClassID = tonumber(classid)
         if numericClassID then
@@ -2751,7 +2751,7 @@ local function ManageTree(editframe)
             -- GSE.Library.  We must modify editframe.Sequence (the working copy the Save
             -- button will persist) rather than auto-saving — reorder is a pending edit.
             -- We also update the Library copy so ManageTree() shows the new order in the
-            -- tree (Library is an in-memory display cache; GSESequences is only written
+            -- tree (Library is an in-memory display cache; GSE.GSESequences is only written
             -- on explicit Save).
             local isLoadedSeq = tostring(editframe.ClassID) == tostring(classid)
                 and editframe.SequenceID == seqid
@@ -2803,7 +2803,7 @@ local function ManageTree(editframe)
             end
 
             -- Mirror the reorder into the Library copy so ManageTree() draws the
-            -- correct order.  This does NOT persist to GSESequences.
+            -- correct order.  This does NOT persist to GSE.GSESequences.
             GSE.EnsureSequenceLoaded(classid, seqid)
             local libSeq = GSE.Library[classid] and GSE.Library[classid][seqid]
             if libSeq and libSeq.Versions then

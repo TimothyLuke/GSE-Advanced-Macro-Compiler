@@ -1,15 +1,14 @@
-local _, ns = ...
-ns.deferred = ns.deferred or {}
+local _, GSE = ...
 
 -- =========================================================================
 -- GSE front-end appearance helpers.
 --
 -- These used to live in GSE/API/InitialOptions.lua (core GSE), but the macro
 -- engine never calls any of them -- every consumer is a front-end addon
--- (GSE_GUI and GSE_Options). They are gathered here in
--- GSE_Utils because that is the lowest shared front-end dependency:
--- GSE_Options -> GSE_Utils and GSE_GUI -> GSE + GSE_Utils, so every caller can
--- reach them, whereas GSE_GUI is LoadOnDemand and may never load.
+-- (GSE_GUI and the Options module). They are gathered here in the Utils
+-- module because it starts first, before Options, and GSE_GUI depends on GSE,
+-- so every caller can reach them, whereas GSE_GUI is LoadOnDemand and may
+-- never load.
 --
 -- Two concerns live together here:
 --   1. Skin selection -- which interface skin GSE should paint (Native, the
@@ -20,12 +19,10 @@ ns.deferred = ns.deferred or {}
 --      windows use.
 -- =========================================================================
 
-local function setup()
-local GSE = ns.GSE
 
 -- ─── Skin selection ────────────────────────────────────────────────────
 --
--- GSEOptions.SkinMode is a tri-state string: "NATIVE", "MODERN", "ADDON".
+-- GSE.GSEOptions.SkinMode is a tri-state string: "NATIVE", "MODERN", "ADDON".
 -- Unset (nil) means AUTO -- the default -- which resolves to the installed
 -- UI addon's skin when one is present, otherwise Native. An explicit value
 -- is always obeyed (so picking Native gives a true native look even with
@@ -33,8 +30,8 @@ local GSE = ns.GSE
 -- user explicitly selects it.
 --
 -- The saved-variable default + migration from the old boolean
--- GSEOptions.UseModernSkin lives in GSE/API/InitialOptions.lua (core owns
--- GSEOptions normalisation). This file only reads the resolved value.
+-- GSE.GSEOptions.UseModernSkin lives in GSE/API/InitialOptions.lua (core owns
+-- GSE.GSEOptions normalisation). This file only reads the resolved value.
 
 local MODERN_CUSTOM_COLOR_DEFAULT = {r = 0.00, g = 0.44, b = 0.87}
 
@@ -91,7 +88,7 @@ end
 -- EllesmereUI's stock styles: windows are left as Blizzard draws them.
 local ELLESMERE_STOCK_LOOKS = { blizzard = true, classic = true }
 
---- Resolves GSEOptions.SkinMode to one of "NATIVE" / "MODERN" / "ADDON".
+--- Resolves GSE.GSEOptions.SkinMode to one of "NATIVE" / "MODERN" / "ADDON".
 --- An explicit "NATIVE" or "MODERN" is returned verbatim; nil (AUTO) becomes
 --- "ADDON" when a provider is installed, else "NATIVE". Following EllesmereUI
 --- (AUTO, or "ADDON" picked) follows the style it is on: on a stock one,
@@ -99,7 +96,7 @@ local ELLESMERE_STOCK_LOOKS = { blizzard = true, classic = true }
 --- GSE's -- "NATIVE". GSE painted EllesmereUI's dark look whatever style was
 --- chosen (Larry, 2026-11-21, on Classic WoW UI).
 function GSE.GetEffectiveSkinMode()
-    local mode = GSEOptions and GSEOptions.SkinMode
+    local mode = GSE.GSEOptions and GSE.GSEOptions.SkinMode
     if mode == "NATIVE" or mode == "MODERN" then
         return mode
     end
@@ -118,19 +115,19 @@ end
 --- gating in GSE_GUI/Skin.lua guarantees no external provider is active in
 --- this case, so the Modern painters in GSE_GUI/NativeUI.lua run.
 function GSE.ShouldUseModernSkin()
-    return GSEOptions and GSEOptions.SkinMode == "MODERN"
+    return GSE.GSEOptions and GSE.GSEOptions.SkinMode == "MODERN"
 end
 
 function GSE.ShouldUseModernClassColors()
-    return GSEOptions and GSEOptions.UseModernClassColors == true and GSEOptions.UseModernCustomColor ~= true
+    return GSE.GSEOptions and GSE.GSEOptions.UseModernClassColors == true and GSE.GSEOptions.UseModernCustomColor ~= true
 end
 
 function GSE.ShouldUseModernCustomColor()
-    return GSEOptions and GSEOptions.UseModernCustomColor == true
+    return GSE.GSEOptions and GSE.GSEOptions.UseModernCustomColor == true
 end
 
 function GSE.GetModernCustomColor(alpha)
-    local color = GSEOptions and GSEOptions.ModernCustomColor or MODERN_CUSTOM_COLOR_DEFAULT
+    local color = GSE.GSEOptions and GSE.GSEOptions.ModernCustomColor or MODERN_CUSTOM_COLOR_DEFAULT
     local r = ClampColorComponent(color.r or color[1], MODERN_CUSTOM_COLOR_DEFAULT.r)
     local g = ClampColorComponent(color.g or color[2], MODERN_CUSTOM_COLOR_DEFAULT.g)
     local b = ClampColorComponent(color.b or color[3], MODERN_CUSTOM_COLOR_DEFAULT.b)
@@ -139,8 +136,8 @@ function GSE.GetModernCustomColor(alpha)
 end
 
 function GSE.SetModernCustomColor(r, g, b)
-    if not GSEOptions then GSEOptions = {} end
-    GSEOptions.ModernCustomColor = {
+    if not GSE.GSEOptions then GSE.GSEOptions = {} end
+    GSE.GSEOptions.ModernCustomColor = {
         r = ClampColorComponent(r, MODERN_CUSTOM_COLOR_DEFAULT.r),
         g = ClampColorComponent(g, MODERN_CUSTOM_COLOR_DEFAULT.g),
         b = ClampColorComponent(b, MODERN_CUSTOM_COLOR_DEFAULT.b)
@@ -233,29 +230,29 @@ function GSE.SetFrameScreenPoint(frame, point, screenX, screenY)
 end
 
 function GSE.GetUIScale()
-    return ClampWindowScale(GSE_C and GSE_C.UIScale)
+    return ClampWindowScale(GSE.GSE_C and GSE.GSE_C.UIScale)
 end
 
 function GSE.SetUIScale(value)
-    if not GSE_C then GSE_C = {} end
-    GSE_C.UIScale = ClampWindowScale(value)
+    if not GSE.GSE_C then GSE.GSE_C = {} end
+    GSE.GSE_C.UIScale = ClampWindowScale(value)
     if GSE.ApplyUIScale then GSE.ApplyUIScale() end
 end
 
 function GSE.GetMenuUIScale()
-    if not GSE_C then return GSE_UI_SCALE_DEFAULT end
-    if GSE_C.MenuUIScale == nil then
-        GSE_C.MenuUIScale = ClampUIScale(GSE_C.UIScale)
+    if not GSE.GSE_C then return GSE_UI_SCALE_DEFAULT end
+    if GSE.GSE_C.MenuUIScale == nil then
+        GSE.GSE_C.MenuUIScale = ClampUIScale(GSE.GSE_C.UIScale)
     end
-    return ClampUIScale(GSE_C.MenuUIScale)
+    return ClampUIScale(GSE.GSE_C.MenuUIScale)
 end
 
 function GSE.SetMenuUIScale(value)
-    if not GSE_C then GSE_C = {} end
-    if GSE_C.MenuUIScale == nil then
-        GSE_C.MenuUIScale = ClampUIScale(GSE_C.UIScale)
+    if not GSE.GSE_C then GSE.GSE_C = {} end
+    if GSE.GSE_C.MenuUIScale == nil then
+        GSE.GSE_C.MenuUIScale = ClampUIScale(GSE.GSE_C.UIScale)
     end
-    GSE_C.MenuUIScale = ClampUIScale(value)
+    GSE.GSE_C.MenuUIScale = ClampUIScale(value)
     if GSE.ApplyMenuUIScale then GSE.ApplyMenuUIScale() end
 end
 
@@ -349,5 +346,3 @@ function GSE.ApplyMenuUIScale()
     end
 end
 
-end
-table.insert(ns.deferred, setup)
