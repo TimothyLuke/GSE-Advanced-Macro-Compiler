@@ -236,6 +236,35 @@ describe("GSE3 button build", function()
       assert.equals(200, steps[1].spell)
     end)
 
+    it("starts over when the new list no longer has the step it was on", function()
+      -- The click handler reads spelllist[iteration][step]; a step past the end
+      -- of a shorter list is nil there and every press would error.
+      local f = build({spellStep(100), spellStep(200), spellStep(300)})
+      f:SetAttribute("step", 3)
+      build({spellStep(100)})
+      assert.equals(1, f.attrs.step)
+      assert.equals(1, f.attrs.iteration)
+    end)
+
+    it("starts over when the new list no longer has the iteration it was on", function()
+      local long, short = {}, {}
+      for i = 1, 600 do long[i] = spellStep(i) end
+      for i = 1, 300 do short[i] = spellStep(i) end
+      local f = build(long)
+      f:SetAttribute("iteration", 3)
+      f:SetAttribute("step", 10)
+      build(short)
+      assert.equals(1, f.attrs.step)
+      assert.equals(1, f.attrs.iteration)
+    end)
+
+    it("keeps its place when the new list still has that step", function()
+      local f = build({spellStep(100), spellStep(200), spellStep(300)})
+      f:SetAttribute("step", 2)
+      build({spellStep(100), spellStep(200)})
+      assert.equals(2, f.attrs.step)
+    end)
+
     it("does not wrap OnClick a second time", function()
       -- Wrapping again would stack handlers and advance the step twice.
       local f = build({spellStep(100)})
