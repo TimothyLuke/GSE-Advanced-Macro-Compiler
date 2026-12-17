@@ -602,6 +602,29 @@ describe("GSE3 button build", function()
       assert.is_falsy(printed[1]:find("unable to be programmed", 1, true))
     end)
 
+    it("says a sequence has no content once, not on every compile", function()
+      -- GSE compiles every sequence at login and again on each spell, talent
+      -- and zone event, so an empty one repeated the line each time.
+      GSE.CreateGSE3Button({}, "EMPTYONCE", false, "TEST-EMPTY-ONCE")
+      GSE.CreateGSE3Button({}, "EMPTYONCE", false, "TEST-EMPTY-ONCE")
+      GSE.CreateGSE3Button({}, "EMPTYONCE", false, "TEST-EMPTY-ONCE")
+      assert.equals(1, #printed)
+      -- another empty sequence still gets its own line
+      GSE.CreateGSE3Button({}, "EMPTYOTHER", false, "TEST-EMPTY-OTHER")
+      assert.equals(2, #printed)
+      assert.is_truthy(printed[2]:find("TEST-EMPTY-OTHER has no content", 1, true))
+    end)
+
+    it("says it again for a sequence that had content and lost it", function()
+      GSE.CreateGSE3Button({}, "EMPTYAGAIN", false, "TEST-EMPTY-AGAIN")
+      assert.equals(1, #printed)
+      GSE.CreateGSE3Button({spellStep(100)}, "EMPTYAGAIN", false, "TEST-EMPTY-AGAIN")
+      assert.equals(1, #printed, "a build with content says nothing")
+      GSE.CreateGSE3Button({}, "EMPTYAGAIN", false, "TEST-EMPTY-AGAIN")
+      assert.equals(2, #printed)
+      assert.is_truthy(printed[2]:find("TEST-EMPTY-AGAIN has no content", 1, true))
+    end)
+
     it("reports a broken macro instead of erroring out of the caller", function()
       -- A step list with a hole errors inside the build. The pcall is what
       -- keeps one bad sequence from taking down whatever was iterating over

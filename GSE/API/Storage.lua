@@ -4915,12 +4915,22 @@ end
     GSE.UpdateIcon(_G[name], false)
 end
 
+-- Sequences already reported as having no content. Every sequence compiles at
+-- login and again on each spell, talent and zone event, so without this an
+-- empty one repeats the line on every pass.
+local toldNoContent = {}
+
 --- Build GSE3 Executable Buttons
 function GSE.CreateGSE3Button(spelllist, name, combatReset, label)
     if type(spelllist) == "table" and next(spelllist) == nil then
-        GSE.Print(string.format(L["%s has no content, so there is nothing to cast."], label or name), L["Sequence"])
+        if not toldNoContent[name] then
+            toldNoContent[name] = true
+            GSE.Print(string.format(L["%s has no content, so there is nothing to cast."], label or name), L["Sequence"])
+        end
         return
     end
+    -- It has content now: one that empties again later is reported again.
+    toldNoContent[name] = nil
     local status, err = pcall(PCallCreateGSE3Button, spelllist, name, combatReset)
     if err or not status then
         GSE.Print(
