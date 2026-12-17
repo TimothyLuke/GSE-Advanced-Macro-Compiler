@@ -291,6 +291,21 @@ describe("GSE3 button build", function()
       _G.TESTBUTTON = nil
       assert.is_false(build({spellStep(100)}).attrs.shiftpause)
     end)
+
+    it("re-stamps combatreset, so a changed reset choice does not wait for a reload", function()
+      local f = build({spellStep(100)}, true)
+      build({spellStep(100)}, false)
+      assert.is_false(f.attrs.combatreset)
+      build({spellStep(100)}, true)
+      assert.is_true(f.attrs.combatreset)
+    end)
+
+    it("takes a sequence turned to not reset out of the combat-exit reset", function()
+      build({spellStep(100)}, true)
+      GSE.UsedSequences = {TESTBUTTON = true}
+      build({spellStep(100)}, false)
+      assert.is_nil(GSE.UsedSequences.TESTBUTTON)
+    end)
   end)
 
   describe("the first step, transferred to the button directly", function()
@@ -471,6 +486,20 @@ describe("GSE3 button build", function()
       return list
     end
 
+    -- GSE.ResetButtons, run when combat ends, puts every sequence in
+    -- GSE.UsedSequences back to step 1. A press is what puts one there.
+    it("queues a pressed sequence for the combat-exit reset when it resets", function()
+      local f = build(longList(3), true)
+      realUpdateIcon(f, false)
+      assert.is_true(GSE.UsedSequences.TESTBUTTON)
+    end)
+
+    it("does not queue a pressed sequence that is set not to reset", function()
+      local f = build(longList(3), false)
+      realUpdateIcon(f, false)
+      assert.is_nil(GSE.UsedSequences.TESTBUTTON)
+    end)
+
     it("reads the flat list straight through on the first iteration", function()
       local f = build(longList(10))
       assert.equals(4, iconStepFor(f, 1, 4).spell)
@@ -580,6 +609,60 @@ describe("GSE3 button build", function()
       local mods = messages.GSE_MODS_VISIBLE
       assert.equals(ID, icon.SequenceID)
       assert.equals(ID, mods.SequenceID)
+    end)
+  end)
+
+  describe("whether a sequence resets out of combat", function()
+    -- The Editor's Resets Combat dropdown stores true (On), false (Off) or
+    -- nothing (Default). The version's own choice has to win over the global
+    -- option, or Off does nothing for anyone who has the global option on.
+    local savedChar, savedGlobal
+    before_each(function()
+      savedChar, savedGlobal = GSE.GSE_C, GSE.GSEOptions.resetOOC
+      GSE.GSE_C = {}
+    end)
+    after_each(function()
+      GSE.GSE_C, GSE.GSEOptions.resetOOC = savedChar, savedGlobal
+    end)
+
+    local function version(combat) return {InbuiltVariables = {Combat = combat}} end
+
+    it("Off never resets, even with the global option on", function()
+      GSE.GSEOptions.resetOOC = true
+      assert.is_false(GSE.ResetsOutOfCombat(version(false)))
+    end)
+
+    it("On resets, even with the global option off", function()
+      GSE.GSEOptions.resetOOC = false
+      assert.is_true(GSE.ResetsOutOfCombat(version(true)))
+    end)
+
+    it("Default follows the global option", function()
+      GSE.GSEOptions.resetOOC = true
+      assert.is_true(GSE.ResetsOutOfCombat(version(nil)))
+      GSE.GSEOptions.resetOOC = false
+      assert.is_false(GSE.ResetsOutOfCombat(version(nil)))
+    end)
+
+    it("Default follows the character's option over the global one", function()
+      GSE.GSEOptions.resetOOC = true
+      GSE.GSE_C.resetOOC = false
+      assert.is_false(GSE.ResetsOutOfCombat(version(nil)))
+    end)
+
+    it("a version with no settings at all follows the global option", function()
+      GSE.GSEOptions.resetOOC = true
+      assert.is_true(GSE.ResetsOutOfCombat({}))
+    end)
+
+    it("the button build is not handed a made-up Off", function()
+      -- OOCUpdateSequence used to fill a missing InbuiltVariables with
+      -- Combat = false, which is the stored form of Off.
+      local fh = assert(io.open("GSE/API/Storage.lua", "r"))
+      local src = fh:read("*a")
+      fh:close()
+      assert.is_nil(src:find('InbuiltVariables = {["Combat"] = false}', 1, true))
+      assert.truthy(src:find("local combatReset = GSE.ResetsOutOfCombat(sequence)", 1, true))
     end)
   end)
 
