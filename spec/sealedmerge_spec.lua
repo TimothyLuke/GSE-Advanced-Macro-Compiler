@@ -73,7 +73,6 @@ describe("a Merge into a sealed sequence", function()
     GSE.GSERepackQueue = {}
     GSE.GSEDeltas = {}
     GSE.Library = {[1] = {}}
-    GSE.PendingSealedImports = nil
     GSE.Print = function() end
     GSE.PrintDebugMessage = function() end
   end)
@@ -126,5 +125,44 @@ describe("a Merge into a sealed sequence", function()
     GSE.OOCPerformMergeAction("MERGE", 1, "id-frost", merging)
     assert.are.equal("merge-needs-repack", GSE.GSERepackQueue["sequence:1:FROST"].reason)
     assert.are.equal(SEALED, (select(2, reopen())))
+  end)
+
+  -- #2336: the author renamed a sequence, then sent it again: same PlatformID,
+  -- new name. The sealed copy used to wait in a table under its new name while
+  -- Replace looked under the stored one, missed it, and left the old body.
+  -- It now travels on the body the import hands over.
+  local function importRenamed()
+    local RENAMED = "!GSE3!+1RENAMEDBLOBSTANDIN"
+    local decode, add = GSE.DecodeMessage, GSE.AddSequenceToCollection
+    local handed
+    GSE.DecodeMessage = function(data)
+      if data == RENAMED then return true, {"FROST-ST", sealedBody()} end
+      return decode(data)
+    end
+    GSE.AddSequenceToCollection = function(_, body) handed = body end
+    GSE.PutSequenceBody(1, "pid-frost", "FROST", SEALED)
+    local result = GSE.ImportSerialisedSequence(RENAMED)
+    GSE.DecodeMessage, GSE.AddSequenceToCollection = decode, add
+    assert.are.equal("review", result)
+    return handed, RENAMED
+  end
+
+  it("Replace stores the sealed copy of a sequence its author renamed", function()
+    local body, RENAMED = importRenamed()
+    GSE.OOCPerformMergeAction("REPLACE", 1, "pid-frost", body)
+    local env = GSE.SequenceEnvelope("pid-frost", 1)
+    assert.are.equal(RENAMED, env.Body)
+    assert.are.equal("FROST", env.Name, "the label it already had")
+    assert.is_nil(next(GSE.GSERepackQueue), "nothing left for the Companion")
+    assert.is_nil(GSE.Library[1]["pid-frost"].SealedImport, "not kept on the sequence")
+  end)
+
+  it("Merge does not store the incoming sealed copy, or keep it on the sequence", function()
+    local body = importRenamed()
+    GSE.Library[1]["pid-frost"] = sealedBody()
+    GSE.OOCPerformMergeAction("MERGE", 1, "pid-frost", body)
+    assert.are.equal(SEALED, GSE.SequenceEnvelope("pid-frost", 1).Body)
+    assert.is_nil(body.SealedImport)
+    assert.is_nil(GSE.Library[1]["pid-frost"].SealedImport)
   end)
 end)

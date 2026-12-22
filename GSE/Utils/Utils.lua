@@ -138,9 +138,9 @@ end
 --- Store the result of a merge action, unless that would put protected content
 -- on disk in the clear.
 --
--- This path only ever holds a DECODED body -- the import dialog hands over the
--- sequence, not the envelope it arrived in -- so there is no sealed blob here
--- to carry across the way a rename or an edit can. When the content is
+-- This path holds a DECODED body. A sealed import carries the blob it arrived
+-- in as far as OOCPerformMergeAction, which passes it here for a REPLACE only;
+-- otherwise there is no sealed blob to store. When the content is
 -- protected the write is declined and a repack request is left instead: the
 -- session keeps working from the Library, and the Companion fetches the sealed
 -- blob from gse.tools to put the record straight.
@@ -190,6 +190,11 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
             sequenceName), L["Import"])
         return
     end
+    -- The sealed original a colliding import arrived in (ImportSerialisedSequence).
+    -- Taken off here so it is never stored as part of the sequence; only a
+    -- REPLACE uses it.
+    local sealed = newSequence.SealedImport
+    newSequence.SealedImport = nil
     if GSE.isEmpty(newSequence.LastUpdated) then
         newSequence.LastUpdated = GSE.GetTimestamp()
     end
@@ -239,7 +244,6 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         --@end-debug@
         GSE.Print(string.format(L["Extra Sequence Versions of %s have been added."], sequenceName), GNOME)
         GSE.ComputeSequenceDependencies(GSE.Library[classid][id])
-        if GSE.PendingSealedImports then GSE.PendingSealedImports[sequenceName] = nil end
         storeMergedSequence(classid, id, sequenceName, "merge-needs-repack", nil, true)
     elseif action == "REPLACE" then
         local _, fromClass = GSE.SequenceEnvelope(id)
@@ -256,12 +260,7 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         GSE.PrintDebugMessage(" New Entry: " .. GSE.Dump(GSE.Library[classid][id]), "Storage")
         --@end-debug@
         GSE.ComputeSequenceDependencies(GSE.Library[classid][id])
-        do
-            -- Claim the sealed original this import arrived in, if it had one.
-            local sealed = GSE.PendingSealedImports and GSE.PendingSealedImports[sequenceName]
-            if sealed and GSE.PendingSealedImports then GSE.PendingSealedImports[sequenceName] = nil end
-            storeMergedSequence(classid, id, sequenceName, "replace-needs-repack", sealed)
-        end
+        storeMergedSequence(classid, id, sequenceName, "replace-needs-repack", sealed)
         GSE.Print(sequenceName .. L[" was updated to new version."], "Storage")
     elseif action == "RENAME" then
         -- Same rule as GSE.DuplicateSequence: a renamed import is a new work
@@ -287,7 +286,6 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         GSE.Library[classid][id] = {}
         GSE.Library[classid][id] = newSequence
         GSE.ComputeSequenceDependencies(GSE.Library[classid][id])
-        if GSE.PendingSealedImports then GSE.PendingSealedImports[sequenceName] = nil end
         storeMergedSequence(classid, id, sequenceName, "rename-needs-repack")
         GSE.Print(sequenceName .. L[" was imported as a new sequence."], "Storage")
         --@debug@
@@ -498,10 +496,10 @@ function GSE.ImportSerialisedSequence(importstring, forcereplace, skipDialogs, f
                 --
                 -- The body is only needed to compare against what is already
                 -- installed; the ENVELOPE is what gets stored, so the sealed
-                -- original is remembered for the action the user picks.
+                -- original travels with the body to the action the user picks
+                -- (OOCPerformMergeAction takes it off again).
                 if name and body and sealedImportCollides(name, body) and not forcereplace then
-                    GSE.PendingSealedImports = GSE.PendingSealedImports or {}
-                    GSE.PendingSealedImports[name] = importstring
+                    body.SealedImport = importstring
                     GSE.AddSequenceToCollection(name, body)
                     -- Truthy, so callers testing success still pass, but not
                     -- `true`: nothing has been stored yet and the summary must
