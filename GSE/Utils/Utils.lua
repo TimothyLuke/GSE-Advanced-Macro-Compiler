@@ -109,7 +109,8 @@ function GSE.OOCAddSequenceToCollection(sequenceName, sequence, classid, id)
         --@end-debug@
     end
     -- The name it was imported under is its label; a sequence it matched by
-    -- PlatformID keeps the label it already has (OOCPerformMergeAction).
+    -- PlatformID keeps the label it already has, unless it is a sealed copy whose
+    -- author renamed it (OOCPerformMergeAction).
     if type(sequence.MetaData) == "table" then sequence.MetaData.Name = sequenceName end
     if found then
         -- Existing sequence imports should let the user choose whether to merge,
@@ -174,10 +175,29 @@ local function storeMergedSequence(classid, id, sequenceName, reason, sealed, as
     return true
 end
 
+-- What a sealed import waits under in GSE.PendingSealedImports: its PlatformID,
+-- which a rename does not change, else its name.
+local function pendingSealedKey(name, sequence)
+    local meta = type(sequence) == "table" and sequence.MetaData
+    return type(meta) == "table" and meta.PlatformID or name
+end
+
+-- The author's new name for a stored sealed sequence, or nil. A user's own
+-- rename changes only the envelope's Name, so the label still matching the name
+-- inside the sealed body means the user never renamed it.
+local function authorsNewName(id, newSequence)
+    local env = GSE.SequenceEnvelope(id)
+    if not env or not GSE.IsPackedBlob(env.Body) then return nil end
+    local ok, decoded = GSE.DecodeMessage(env.Body)
+    if not ok or type(decoded) ~= "table" or decoded[1] ~= env.Name then return nil end
+    return type(newSequence) == "table" and type(newSequence.MetaData) == "table" and newSequence.MetaData.Name or nil
+end
+
 function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
-    -- The label: a RENAME's new name, else what the stored or incoming
-    -- sequence is called.
+    -- The label: a RENAME's new name, the author's new name on a REPLACE, else
+    -- what the stored or incoming sequence is called.
     local sequenceName = (action == "RENAME" and newName)
+        or (action == "REPLACE" and authorsNewName(id, newSequence))
         or GSE.SequenceName(id)
         or (type(newSequence) == "table" and type(newSequence.MetaData) == "table" and newSequence.MetaData.Name)
         or tostring(id)
@@ -210,6 +230,8 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         )
         sequenceName = tempseqName
     end
+    -- Before a RENAME takes the PlatformID off.
+    local pendingKey = pendingSealedKey(sequenceName, newSequence)
     if GSE.isEmpty(GSE.Library[classid]) then GSE.Library[classid] = {} end
     if action == "MERGE" then
         -- The stored copy, wherever it is filed; the merge lands in classid.
@@ -239,7 +261,7 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         --@end-debug@
         GSE.Print(string.format(L["Extra Sequence Versions of %s have been added."], sequenceName), GNOME)
         GSE.ComputeSequenceDependencies(GSE.Library[classid][id])
-        if GSE.PendingSealedImports then GSE.PendingSealedImports[sequenceName] = nil end
+        if GSE.PendingSealedImports then GSE.PendingSealedImports[pendingKey] = nil end
         storeMergedSequence(classid, id, sequenceName, "merge-needs-repack", nil, true)
     elseif action == "REPLACE" then
         local _, fromClass = GSE.SequenceEnvelope(id)
@@ -258,8 +280,8 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         GSE.ComputeSequenceDependencies(GSE.Library[classid][id])
         do
             -- Claim the sealed original this import arrived in, if it had one.
-            local sealed = GSE.PendingSealedImports and GSE.PendingSealedImports[sequenceName]
-            if sealed and GSE.PendingSealedImports then GSE.PendingSealedImports[sequenceName] = nil end
+            local sealed = GSE.PendingSealedImports and GSE.PendingSealedImports[pendingKey]
+            if sealed and GSE.PendingSealedImports then GSE.PendingSealedImports[pendingKey] = nil end
             storeMergedSequence(classid, id, sequenceName, "replace-needs-repack", sealed)
         end
         GSE.Print(sequenceName .. L[" was updated to new version."], "Storage")
@@ -287,7 +309,7 @@ function GSE.OOCPerformMergeAction(action, classid, id, newSequence, newName)
         GSE.Library[classid][id] = {}
         GSE.Library[classid][id] = newSequence
         GSE.ComputeSequenceDependencies(GSE.Library[classid][id])
-        if GSE.PendingSealedImports then GSE.PendingSealedImports[sequenceName] = nil end
+        if GSE.PendingSealedImports then GSE.PendingSealedImports[pendingKey] = nil end
         storeMergedSequence(classid, id, sequenceName, "rename-needs-repack")
         GSE.Print(sequenceName .. L[" was imported as a new sequence."], "Storage")
         --@debug@
@@ -501,7 +523,7 @@ function GSE.ImportSerialisedSequence(importstring, forcereplace, skipDialogs, f
                 -- original is remembered for the action the user picks.
                 if name and body and sealedImportCollides(name, body) and not forcereplace then
                     GSE.PendingSealedImports = GSE.PendingSealedImports or {}
-                    GSE.PendingSealedImports[name] = importstring
+                    GSE.PendingSealedImports[pendingSealedKey(name, body)] = importstring
                     GSE.AddSequenceToCollection(name, body)
                     -- Truthy, so callers testing success still pass, but not
                     -- `true`: nothing has been stored yet and the summary must

@@ -127,4 +127,38 @@ describe("a Merge into a sealed sequence", function()
     assert.are.equal("merge-needs-repack", GSE.GSERepackQueue["sequence:1:FROST"].reason)
     assert.are.equal(SEALED, (select(2, reopen())))
   end)
+
+  -- The author renamed a sequence, then sent it again: same PlatformID, new
+  -- name. Replace looked for the sealed copy under the stored name, missed it,
+  -- and left the old body in place.
+  local function replaceRenamed(label)
+    local RENAMED = "!GSE3!+1RENAMEDBLOBSTANDIN"
+    local decode, add = GSE.DecodeMessage, GSE.AddSequenceToCollection
+    local body = sealedBody()
+    body.MetaData.Name = "FROST-ST"
+    GSE.DecodeMessage = function(data)
+      if data == RENAMED then return true, {"FROST-ST", body} end
+      return decode(data)
+    end
+    GSE.AddSequenceToCollection = function() end
+    GSE.PutSequenceBody(1, "pid-frost", label, SEALED)
+    local result = GSE.ImportSerialisedSequence(RENAMED)
+    GSE.DecodeMessage, GSE.AddSequenceToCollection = decode, add
+
+    assert.are.equal("review", result)
+    GSE.OOCPerformMergeAction("REPLACE", 1, "pid-frost", body)
+    local env = GSE.SequenceEnvelope("pid-frost", 1)
+    assert.are.equal(RENAMED, env.Body)
+    assert.is_nil(next(GSE.GSERepackQueue), "nothing left for the Companion")
+    assert.is_nil(next(GSE.PendingSealedImports), "the sealed copy was claimed")
+    return env.Name
+  end
+
+  it("Replace stores the new sealed copy and takes the author's new name", function()
+    assert.are.equal("FROST-ST", replaceRenamed("FROST"))
+  end)
+
+  it("Replace stores the new sealed copy and keeps a name the user chose", function()
+    assert.are.equal("My Frost", replaceRenamed("My Frost"))
+  end)
 end)
