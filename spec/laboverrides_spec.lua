@@ -137,10 +137,40 @@ describe("LAB states with their own sequences", function()
 
   it("gives each state its own click target, and takes them off again", function()
     local apply = body(src, "local function applyGSEState%(st%)", "_G%[Button%]:SetState%(st, \"custom\"")
-    assert.truthy(apply:find('SetAttribute("clickbutton-gse" .. tostring(st), _G[Sequence])', 1, true))
+    assert.truthy(apply:find('SetAttribute("*clickbutton-gse" .. tostring(st), _G[Sequence])', 1, true))
     assert.truthy(src:find('SHBT:WrapScript(_G[Button], "OnClick", LAB_STATE_ONCLICK)', 1, true))
     local revert = body(src, "local original = btn.gseLabOriginal", "removeGSEWatermark%(k%)")
-    assert.truthy(revert:find('btn:SetAttribute("clickbutton-gse" .. tostring(r[1]), nil)', 1, true))
+    assert.truthy(revert:find('btn:SetAttribute("*clickbutton-gse" .. tostring(r[1]), nil)', 1, true))
+  end)
+
+  -- Blizzard's click reads clickbutton through the modified-attribute lookup:
+  -- with Ctrl held and the click renamed gse7 it tries ctrl-clickbutton-gse7,
+  -- *clickbutton-gse7, ctrl-clickbutton*, *clickbutton*, then clickbutton. A
+  -- state's sequence stored with no prefix is found only with no modifier held,
+  -- and a held Shift, Alt or Ctrl ran the Default row's sequence instead (#2338).
+  local function modifiedAttribute(attrs, prefix, name, suffix)
+    return attrs[prefix .. name .. suffix] or attrs["*" .. name .. suffix]
+      or attrs[prefix .. name .. "*"] or attrs["*" .. name .. "*"] or attrs[name]
+  end
+
+  it("runs a state's sequence with Shift, Alt or Ctrl held", function()
+    local written = {
+      lab = src:match('_G%[Button%]:SetAttribute%("([^"]*clickbutton%-gse)" %.%. tostring%(st%), _G%[Sequence%]%)'),
+      page = src:match('button:SetAttribute%("([^"]*clickbutton%-gse)" %.%. page, executor%)'),
+    }
+    assert.truthy(written.lab, "the LAB state row's attribute")
+    assert.truthy(written.page, "the pinned page row's attribute")
+    for _, key in pairs(written) do
+      local attrs = { clickbutton = "default row", [key .. "7"] = "cat row" }
+      for _, prefix in ipairs({ "", "shift-", "ctrl-", "alt-", "alt-ctrl-shift-" }) do
+        assert.are.equal("cat row", modifiedAttribute(attrs, prefix, "clickbutton", "-gse7"), prefix .. key)
+      end
+      -- A state with no row of its own still falls to the button's plain one.
+      assert.are.equal("default row", modifiedAttribute(attrs, "ctrl-", "clickbutton", "-gse9"))
+    end
+    -- Each is taken off under the name it was put on with.
+    assert.truthy(src:find('btn:SetAttribute("' .. written.lab .. '" .. tostring(r[1]), nil)', 1, true))
+    assert.truthy(src:find('button:SetAttribute("' .. written.page .. '" .. page, nil)', 1, true))
   end)
 
   -- The secure OnClick pre-handler, run as written against a button.
