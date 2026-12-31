@@ -1,7 +1,7 @@
 -- The key bound to an action button does not run the button's click snippet:
 -- Blizzard's ActionButtonDown/Up call the secure click directly. The snippet
 -- is what sends a mouse click to the row pinned to the page the button is on
--- (clickbutton-gse<page>), so a key reads only the button's own type and
+-- (*clickbutton-gse<page>), so a key reads only the button's own type and
 -- clickbutton.
 --
 -- A row pinned to a stance sets neither; the re-evaluation that does ran

@@ -147,7 +147,7 @@ local BAR_SWAP_OAC = [[
 -- (overriding BAR_SWAP_OAC) so mouse clicks during vehicle/skyriding/possession
 -- would still redirect to the GSE sequence instead of the override-bar action.
 -- On a page a row is pinned to, the click is renamed gse<page> so it reads that
--- row's clickbutton-gse<page> (see LAB_STATE_ONCLICK).
+-- row's *clickbutton-gse<page> (see LAB_STATE_ONCLICK).
 local BAR_SWAP_ONCLICK = [[
     if self:GetAttribute('gse-secure') then
 ]] .. BAR_SWAP_RESOLVE .. [[
@@ -199,11 +199,13 @@ local VEHICLE_OAC_LAB = [[
 -- run different ones. LAB's state change sets only type, and clickbutton is
 -- one attribute per button that secure code cannot swap (a frame ref stored
 -- there is a handle Blizzard's click cannot call -- see secureArmGSEButton).
--- So each state's sequence is stored at apply time as clickbutton-gse<state>,
+-- So each state's sequence is stored at apply time as *clickbutton-gse<state>,
 -- and the click is renamed gse<state>: Blizzard's click reads the modified
 -- attribute for that name, and every other attribute falls back to its plain
--- one. Gated on the secure per-state mark, never the insecure gse-button
--- string (#1931).
+-- one. The * is what lets a held Shift, Alt or Ctrl find it: without it the
+-- lookup wants ctrl-clickbutton-gse<state>, misses, and falls to the plain
+-- clickbutton, the Default row's sequence (#2338). Gated on the secure
+-- per-state mark, never the insecure gse-button string (#1931).
 local LAB_STATE_ONCLICK = [[
     local st = self:GetAttribute("state")
     if st ~= nil and self:GetAttribute("gse-lab-state-" .. st) then
@@ -286,14 +288,14 @@ local function secureArmGSEButton(button, sequenceName, asDefault, stancePages)
 end
 
 -- Arm a row pinned to a stance, form or stealth page (7-10): the snippets run
--- it on that page only. Its sequence is the button's clickbutton-gse<page>,
+-- it on that page only. Its sequence is the button's *clickbutton-gse<page>,
 -- set here from insecure Lua with the real frame, as clickbutton is (see
 -- secureArmGSEButton).
 local function secureArmGSEPage(button, page, sequenceName)
     if not button then return end
     local executor = sequenceName and _G[sequenceName]
     if executor and executor ~= button and not InCombatLockdown() then
-        button:SetAttribute("clickbutton-gse" .. page, executor)
+        button:SetAttribute("*clickbutton-gse" .. page, executor)
     end
     SHBT:SetFrameRef("gseArmButton", button)
     SHBT:Execute([[
@@ -323,7 +325,7 @@ local function secureDisarmGSEButton(button, pages)
     if not button then return end
     local unmark = {}
     for page in pairs(pages or {}) do
-        button:SetAttribute("clickbutton-gse" .. page, nil)
+        button:SetAttribute("*clickbutton-gse" .. page, nil)
         unmark[#unmark + 1] = "b:SetAttribute('gse-page-" .. page .. "', nil)"
     end
     SHBT:SetFrameRef("gseArmButton", button)
@@ -2103,7 +2105,7 @@ local function overrideActionButton(savedBind, force, pinnedStates)
                     "local b = self:GetFrameRef('gseArmButton') " ..
                         "if b then b:SetAttribute('gse-lab-state-" .. tostring(st) .. "', true) end"
                 )
-                _G[Button]:SetAttribute("clickbutton-gse" .. tostring(st), _G[Sequence])
+                _G[Button]:SetAttribute("*clickbutton-gse" .. tostring(st), _G[Sequence])
                 GSE.ButtonOverrideStates[Button] = GSE.ButtonOverrideStates[Button] or {}
                 GSE.ButtonOverrideStates[Button][tostring(st)] = Sequence
                 _G[Button]:SetState(st, "custom", customState())
@@ -2425,7 +2427,7 @@ local function revertOverrideButton(k)
         end
         SHBT:Execute(table.concat(unmark, " "))
         for _, r in ipairs(restore) do
-            btn:SetAttribute("clickbutton-gse" .. tostring(r[1]), nil)
+            btn:SetAttribute("*clickbutton-gse" .. tostring(r[1]), nil)
             if r[2] then
                 btn:SetState(r[1], r[2].kind, r[2].action)
             else
